@@ -1,89 +1,77 @@
 ### v 26 (WIP)
 
-- New: Brand-new Reader Mode with homepage overview cards, favicon & reading time badge, strict CSP, and Material styling
-- New: Background media playback with screen-off support and notification controls
-- Cleanup: Removed deprecated DNT header (Sec-GPC remains active)
-- fix: use outlined buttons in app bar for better accessibility and visibility
-- fix: remove the line X-Requested-With to increase anonymity #1303
-- fix: Broken Themed Icon #1304
+- **New:** Brand-new Reader Mode with homepage overview cards, favicon & reading time badge, strict CSP, and Material styling
+- **New:** Background media playback with screen-off support and notification controls
+- **Fix:** Use outlined buttons in app bar for better accessibility and visibility
+- **Fix:** Remove `X-Requested-With` header to increase anonymity (#1303)
+- **Fix:** Broken themed app icon (#1304)
+- **Cleanup:** Removed deprecated `DNT` header (`Sec-GPC` remains active)
 
 
 ### v 25 Dorothy Day
 
 *Dorothy Day (1897–1980) founded the Catholic Worker Movement and lived out a radical anarcho-pacifism, consistently rejecting capitalism, the state, and military service.*
 
-- fix: migrate tabs, bookmarks, history, and search to RecyclerView for better performance
-- fix: real-time updates for omnibox, favicons, and tab badges without flickering
-- fix: code cleanup and improvements
-- fix: layout improvements
-- fix: database improvements
-- fix: download improvements
-- fix: Adblock and cookie banner blocker improvements
-- fix: restore database
-- fix: scrollbars in overview
-- fix: Does not play DRM-protected media content #1301
-- fix: crash when pressing bottom bar when "Show on start" is set to "Opened Tabs" #1299
-- fix: Return Separate Option To Delete Browsing History #1297
-- fix: Custom User agent for Mobile and Desktop Mode in Seperate #1294
-- fix: Menu Editing Doesn't Work #1287
-- fix: New Tab Button Opens Another Instance Of The Same Tab #1296
-- fix: Back Gesture Always Closes App #1285
-- new: search for date
-- new: URL-info dialog (click on titke in menus)
-- new: delete all saved websites at once in settings
-- new: cat mode 😺
+- **New:** Search by date
+- **New:** URL info dialog (tap title in menus)
+- **New:** Delete all saved websites at once in settings
+- **New:** Cat mode 😺
+- **Improved:** Migrate tabs, bookmarks, history, and search to RecyclerView for better performance
+- **Improved:** Real-time updates for omnibox, favicons, and tab badges without flickering
+- **Improved:** Layout, database, and download handling
+- **Improved:** AdBlock and cookie banner blocker
+- **Fix:** Does not play DRM-protected media content (#1301)
+- **Fix:** Crash when pressing bottom bar when "Show on start" is set to "Opened Tabs" (#1299)
+- **Fix:** Return separate option to delete browsing history (#1297)
+- **Fix:** Separate custom User-Agent for mobile and desktop mode (#1294)
+- **Fix:** Menu editing doesn't work (#1287)
+- **Fix:** New tab button opens another instance of the same tab (#1296)
+- **Fix:** Back gesture always closes app (#1285)
+- **Fix:** Database restore and scrollbars in overview
+- **Cleanup:** General code cleanup
 
 
 ### v 24 Clara Gertrud Wichmann
 
 *Clara Gertrud Wichmann, also known by the name Clara Meijer-Wichmann, (August 17, 1885 in Hamburg – February 15, 1922 in The Hague) was a German lawyer, journalist, pacifist, and representative of anarcho-syndicalism.*
 
-- fix: Show on Start - Opened Tabs #1293
-- new: mind SDK 29
-- new: camera in file chooser
-- new: open all kind of text based files
-- new: open text files
-- updated: build tools, gradle, libraries
-- updated: default standard profile settings
-- updated: AdBlock download
-- updated: snackbar with clickable link
-- updated: download of blob:/data:-files
-- updated: app bar
-- updated: search bar
-- updated: gesture settings
-- updated: menu settings
-- updated: search providers
-- updated: icons, themes
-- updated: WIKI + help links in app
-- updated: translations
-- updated: backup settings
-- updated: delete settings
-- updated: permission requests
-- removed: all storage permissions
+- **New:** Minimum SDK 29 (Android 10)
+- **New:** Camera support in file chooser
+- **New:** Open all kinds of text-based files directly in the browser
+- **Fix:** "Show on Start – Opened Tabs" behavior (#1293)
+- **Updated:** Build tools, Gradle, and libraries
+- **Updated:** Default standard profile settings and permission requests
+- **Updated:** App bar, search bar, icons, and themes
+- **Updated:** AdBlock download and download handling for `blob:`/`data:` files
+- **Updated:** Snackbar with clickable links
+- **Updated:** Gesture, menu, backup, and delete settings
+- **Updated:** Search providers, translations, and in-app Wiki/help links
+- **Removed:** All legacy storage permissions
 
 
 ### v 23 Harriet Tubman
 
 *Harriet "Moses" Tubman (1822 – 1913) was an American abolitionist and social activist.*
 
-- fix: Unable to access full tab list #1282
-- fix: Hide URL-Bar/Status Bar when Scrolling #1278
-- fix: auto hide/show control bar when scrolled up/down #1283
-- fix: Highlight entire URL #1269
-- fix: Day Mode hides clock, battery and notifications #1270
-- fix: Behavior/UI settings crashing #1265
-- fix: Update JavaScript alert dialogs #1279
-- fix: go back not work when redirect happens #1281
-- fix: Cookies Getting Disabled #1273
-- fix: Tracking protection needs improvment #1266
-- fix: Add ability to view image alt text #1000
-- fix: toasts not showing entire URL
-- updated: translations
-- improved: input of search layouts
-- improved: more snackbars instead of dialogs
-- removed: redundant settings (autofill, custom javascript)
-- removed: StartSite
-- new: menu settings
+- **New:** Menu settings
+- **New:** Ability to view image alt text (#1000)
+- **Improved:** Input behavior of search layouts
+- **Improved:** Use non-intrusive snackbars instead of dialogs
+- **Fix:** Unable to access full tab list (#1282)
+- **Fix:** Hide URL bar / status bar when scrolling (#1278)
+- **Fix:** Auto-hide/show control bar when scrolling up/down (#1283)
+- **Fix:** Highlight entire URL (#1269)
+- **Fix:** Day Mode hides clock, battery, and notifications (#1270)
+- **Fix:** Behavior/UI settings crashing (#1265)
+- **Fix:** Update JavaScript alert dialogs (#1279)
+- **Fix:** Go back not working when redirect happens (#1281)
+- **Fix:** Cookies getting disabled (#1273)
+- **Fix:** Tracking protection improvements (#1266)
+- **Fix:** Toasts not showing entire URL
+- **Updated:** Translations
+- **Removed:** Redundant settings (autofill, custom JavaScript)
+- **Removed:** StartSite
+
 
 
 ### v 22 Die Edelweißpiraten

@@ -1,1 +1,1 @@
-Privacy-first WebView browser with AdBlock, per-site rules & one-handed UI
+Lightweight, privacy-focused Android browser with Reader Mode and AdBlock.
