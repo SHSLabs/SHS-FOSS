@@ -44,16 +44,20 @@ Configure a global **Standard Profile** and save custom rule sets for individual
 * **Clean Exit:** Automatically wipe history, cookies, cache, and DOM storage when closing the app, and optionally disable Android Autofill.
 * **Zero Telemetry:** No analytics, no tracking, no data collection. Read the full [Privacy Policy](https://codeberg.org).
 
-#### 📖 Distraction-Free Reader & Overview Mode
+#### 📖 Distraction-Free Reader Mode
 Turn cluttered news sites and blogs into a calm, fast reading experience that adapts to your system theme.
 
-* **Clean Article View:** Extracts the main article via Mozilla Readability, strips ads and teaser blocks, deduplicates images, and displays the site's favicon, domain, and estimated reading time.
-* **Homepage Overview:** Automatically detects article feeds on homepages and renders clean preview cards with thumbnails and summaries.
-* **Hardened by Design:** Enforces a strict Content-Security-Policy (CSP) that blocks all scripts inside the reader, with quick buttons to reload or jump back to the original site.
+* **Clean Article View:** Extracts the main article via Mozilla Readability (with automatic retry on delayed loads), strips ads and teaser blocks, deduplicates images, adapts to your app's Material theme, and displays the domain, section, author, publication date, and estimated reading time.
+* **Homepage Overview Mode:** Automatically converts root domains and landing pages into a distraction-free card feed with article previews, thumbnails, and article counts.
+* **Hardened & Accessible (WCAG 2.1 AA):** Enforces a strict Content-Security-Policy (CSP) blocking external scripts and trackers, flags stripped interactive embeds with a highlighted `ⓘ` badge next to the domain, and includes semantic screen-reader landmarks, localized ARIA labels, and native long-press tooltip toasts.
+
 
 #### 🎧 Background Media Playback
-* **Keep Listening:** Audio and media streams continue playing in the background or with the screen turned off via a dedicated foreground service.
-* **Media Notification:** Stop playback anytime directly from your notification shade.
+Keep audio streams and web media playing smoothly in the background, even when switching apps or turning off the screen.
+
+* **Native Background Service:** Can be toggled globally in the settings and hands off direct media streams to a dedicated Android foreground service (`FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`) with a partial WakeLock for uninterrupted playback.
+* **Lightweight & Self-Cleaning:** Automatically stops playback, releases system resources, and removes the notification when the stream ends, encounters an error, or when you swipe away the player notification.
+* **Supported Media:** Works best with direct HTML5 audio/video files, podcasts, and web radio streams. Fragmented MSE/`blob:` streams (such as YouTube) and cross-origin `<iframe>` embeds are not supported by the native player.
 
 #### 📱 One-Handed UI & Power Tools
 Designed with **Material You**, FOSS Browser adapts to your Day/Night theme and Android 12+ dynamic wallpaper colors - with all controls placed right at the bottom of your screen.
