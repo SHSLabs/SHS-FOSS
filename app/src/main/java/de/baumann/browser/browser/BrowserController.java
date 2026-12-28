@@ -28,5 +28,4 @@ public interface BrowserController {
     void setProfileIcon (MaterialButton floatingActionButton, String url);
     void showOverflow(Dialog dialog, int hideMenu, String title, String url, final AdapterRecord adapterRecord, List<Record> recordList, int location);
     void updateOmniBox();
-    void saveOpenedTabs();
 }

@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Tasuline sisu — ava algne leht</string>
+    <string name="reader_meta_words">Sõnu:</string>
+    <string name="reader_meta_published">Avaldatud:</string>
+    <string name="reader_meta_updated">Uuendatud:</string>
+    <string name="reader_meta_author">Autor:</string>
+
+    <string name="reader_original_site">Algne leht</string>
+    <string name="reader_embedded_content">Peidetud manused — ava algne leht</string>
+
+    <string name="setting_reader">Modo lectura</string>
+    <string name="setting_reader_error">No se encontró ningún artículo.</string>
+    <string name="notification_player">Desliza para detener</string>
+    <string name="settings_player">Audio en segundo plano</string>
+
     <string name="adblock_list_standard">Standardne (HaGeZi Light – Soovitatav)</string>
     <string name="adblock_list_strict">Range (HaGeZi Pro – Maksimaalne kaitse)</string>
     <string name="adblock_list_classic">Klassikaline (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Taastab varukoopiast ainult andmebaasid</string>
     <string name="pref_restore_db_title">Taasta andmebaas</string>
     <string name="settings_data_all">Kõik andmed</string>
+    <string name="klingon_mode_enabled">"Luba klingoni keel (tlhIngan Hol). 🖖 "</string>
 </resources>

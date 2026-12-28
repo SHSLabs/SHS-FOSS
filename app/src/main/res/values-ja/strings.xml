@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">有料コンテンツ — 元のサイトを開く</string>
+    <string name="reader_meta_words">単語数:</string>
+    <string name="reader_meta_published">公開日:</string>
+    <string name="reader_meta_updated">更新日:</string>
+    <string name="reader_meta_author">著者:</string>
+
+    <string name="reader_original_site">Sito originale</string>
+    <string name="reader_embedded_content">Contenuti incorporati nascosti — apri sito originale</string>
+
+    <string name="setting_reader">リーダーモード</string>
+    <string name="setting_reader_error">記事が見つかりませんでした。</string>
+    <string name="notification_player">スワイプして停止</string>
+    <string name="settings_player">バックグラウンド再生</string>
+
     <string name="adblock_list_standard">標準 (HaGeZi Light – 推奨)</string>
     <string name="adblock_list_strict">厳格 (HaGeZi Pro – 最大限の保護)</string>
     <string name="adblock_list_classic">クラシック (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">バックアップからデータベースのみを復元します</string>
     <string name="pref_restore_db_title">データベースを復元</string>
     <string name="settings_data_all">すべてのデータ</string>
+    <string name="klingon_mode_enabled">"クリンゴン語を有効にする (tlhIngan Hol)。🖖 "</string>
 </resources>

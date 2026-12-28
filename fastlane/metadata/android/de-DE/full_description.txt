@@ -1,42 +1,26 @@
-<b>FOSS Browser</b> ist ein schlanker, datenschutzfreundlicher Android-Browser auf Basis der Android WebView. Er kombiniert feingranulare Einstellungen pro Webseite, einen abgesicherten Reader- &amp; Übersichtsmodus, Hintergrund-Wiedergabe für Medien und eine mühelose Einhandbedienung - ganz ohne den Ballast eigener Rendering-Engines.
+<b>FOSS Browser</b> ist ein kompakter Android-Browser auf WebView-Basis, der konsequenten Datenschutz, individuelle Regeln pro Webseite, einen abgesicherten Lesemodus sowie komfortable Einhand-Bedienung vereint.
 
-<b>🛡️ Datenschutz &amp; Sicherheit</b><br>
-Richte ein globales Standardprofil mit fast 20 Datenschutz- und Inhaltsregeln ein und speichere eigene Regelsets für einzelne Domains. Ein farbcodiertes <b>Schild-Symbol</b> in der Werkzeugleiste zeigt dir sofort, ob dein Standardprofil, temporäre Tab-Ausnahmen oder gespeicherte Domain-Regeln aktiv sind.
-<ul>
-<li><b>Integrierter AdBlock:</b> Aktualisiert sich automatisch im Hintergrund über kuratierte Hosts-Listen (wie HaGeZi und Steven Black) oder eigene Blocklist-URLs.</li>
-<li><b>Cookie- &amp; Banner-Schutz:</b> Blockiert Drittanbieter-Cookies, lehnt Cookie-Banner automatisch ab und blendet störende "App installieren"-Hinweise aus.</li>
-<li><b>Anti-Tracking &amp; Fingerprinting:</b> Entfernt Tracking-Parameter (z. B. <i>?utm_...</i>, <i>?fbclid=...</i>) aus URLs, sendet <i>Sec-GPC: 1</i> (Global Privacy Control), unterdrückt <i>X-Requested-With</i>, aktiviert Fingerprinting-Schutz und steuert Bilder sowie JavaScript pro Seite.</li>
-<li><b>Eigene User-Agents:</b> Wechsle zwischen Mobil- und Desktop-Ansicht oder hinterlege eigene User-Agent-Kennungen für beide Modi.</li>
-<li><b>Datenkontrolle:</b> Löscht beim Beenden auf Wunsch automatisch Verlauf, Cookies, Cache und DOM-Storage und deaktiviert optional Android Autofill.</li>
-<li><b>Freie Suche &amp; Weiterleitungen:</b> Wähle datenschutzfreundliche Suchmaschinen, lege eigene Such-URLs fest und nutze automatische URL-Weiterleitungen.</li>
-<li><b>Keine Telemetrie:</b> Erfasst und teilt keinerlei Nutzerdaten.</li>
-</ul>
+<b>🛡 Datenschutz & Domain-Kontrolle</b>
+Erstelle ein globales Standard-Profil mit rund 20 Schutzregeln und passe einzelne Domains individuell an. Ein farbiges Schild-Symbol in der Leiste zeigt jederzeit, ob das Standard-Profil, temporäre Tab-Ausnahmen oder dauerhafte Regeln greifen.
+• <b>Werbeblocker:</b> Aktualisiert Hosts-Listen (z. B. HaGeZi, Steven Black) oder eigene Filter-URLs automatisch im Hintergrund.
+• <b>Cookie- & Banner-Schutz:</b> Sperrt Drittanbieter-Cookies, weist Einwilligungsbanner ab und entfernt störende App-Hinweise.
+• <b>Tracking- & Fingerprinting-Abwehr:</b> Bereinigt Tracking-Parameter aus Links, sendet Global Privacy Control (Sec-GPC: 1), unterdrückt X-Requested-With, schützt vor Fingerprinting und steuert JavaScript sowie Bilder pro Domain.
+• <b>Eigene User-Agents:</b> Wechsle flexibel zwischen Mobil- und Desktop-Ansicht mit eigenen Kennungen.
+• <b>Sauberes Beenden:</b> Löscht Verlauf, Cookies, Cache und Website-Daten beim Schließen und deaktiviert optional Autofill.
+• <b>Keine Datensammlung:</b> Verzichtet vollständig auf Analysen und Telemetrie.
 
-<b>📖 Reader- &amp; Übersichtsmodus</b><br>
-Verwandelt unübersichtliche Artikel und Nachrichten-Startseiten in eine ruhige, ablenkungsfreie Leseansicht, die sich an deine Systemfarben anpasst.
-<ul>
-<li><b>Saubere Artikelansicht:</b> Extrahiert den Hauptartikel mit Mozilla Readability, entfernt Werbung und Teaser-Blöcke, filtert doppelte Bilder heraus und zeigt Favicon, Domain sowie die geschätzte Lesezeit an.</li>
-<li><b>Startseiten-Übersicht:</b> Erkennt Artikel-Listen auf Startseiten automatisch und stellt sie als übersichtliche Karten mit Vorschaubildern und Kurztext dar.</li>
-<li><b>Abgesicherte Darstellung:</b> Erzwingt eine strenge Content-Security-Policy (CSP), die jegliches JavaScript im Reader blockiert - inklusive Schnellzugriffen zum Neuladen oder Öffnen der Originalseite.</li>
-</ul>
+<b>📖 Ablenkungsfreier Lesemodus & Übersicht</b>
+Verwandelt unübersichtliche Artikel und Startseiten in eine ruhige Leseansicht im Material-Design deiner App.
+• <b>Artikel-Ansicht:</b> Extrahiert den Haupttext über Mozilla Readability, entfernt Werbung und Teaser-Blöcke, zeigt Wortzahl, Veröffentlichungs- sowie Aktualisierungsdatum, Autor und Vorspann und markiert Paywalls oder entfernte Einbettungen für den schnellen Wechsel zur Originalseite.
+• <b>Startseiten-Übersicht:</b> Wandelt Portalseiten automatisch in einen übersichtlichen Karten-Feed um.
+• <b>Abgesichert & Barrierefrei:</b> Blockiert externe Skripte per strenger Content-Security-Policy (CSP) und unterstützt Screenreader nach WCAG 2.1 AA.
 
-<b>🎧 Hintergrund-Wiedergabe für Medien</b><br>
-Spielt Audio- und Medieninhalte über einen eigenen Vordergrunddienst auch im Hintergrund oder bei ausgeschaltetem Bildschirm weiter - inklusive Benachrichtigung zum direkten Beenden der Wiedergabe.
+<b>🎧 Medienwiedergabe im Hintergrund</b>
+Spielt Audio-Streams, Podcasts und Webradio über einen schlanken Hintergrunddienst weiter, auch beim App-Wechsel oder ausgeschaltetem Bildschirm.
 
-<b>🎨 Oberfläche &amp; Einhandbedienung</b><br>
-Dank Material You passt sich FOSS Browser nahtlos an dein Tag-/Nacht-Design und die dynamischen Systemfarben ab Android 12 an. Alle Bedienelemente befinden sich am unteren Bildschirmrand für eine bequeme Bedienung mit einer Hand.
-<ul>
-<li><b>Smarte Werkzeugleiste:</b> Blendet sich beim Scrollen automatisch aus, lässt sich per langem Tippen manuell verstecken und erlaubt eine freie Anpassung des Menüs.</li>
-<li><b>Flexible Start- &amp; Leseoptionen:</b> Passe die Standardschriftgröße an, wähle deine Startseite (Favoriten-URL, Übersicht oder letzte Tabs) und halte das Display beim Lesen oder Streamen wach.</li>
-<li><b>Tab- &amp; Sitzungsverwaltung:</b> Öffne externe Links unauffällig in Hintergrund-Tabs, lade Tabs beim Wechseln neu, stelle Sitzungen nach einem Neustart wieder her oder aktiviere den verspielten Cat Mode 😺.</li>
-<li><b>Teilen &amp; Offline-Werkzeuge:</b> Speichere Webseiten als PDF, archiviere komplette Seiten offline oder sende URLs direkt an eigene Endpunkte (z. B. Mastodon, Linkding oder Wallabag).</li>
-</ul>
-
-<b>🔖 Lesezeichen-Filter</b><br>
-Organisiere große Lesezeichen-Sammlungen mit farbcodierten Filtern und eigenen Namen (z. B. Nachrichten, Arbeit, Einkaufen). Ein langer Druck auf das Lesezeichen-Symbol öffnet direkt deine gefilterten Favoriten.
-
-<b>👆 Eigene Gesten</b><br>
-Steuere den Browser ohne Umweg über Menüs, indem du fast 20 verschiedene Aktionen auf 4-Wege-Wischgesten und Long-Press-Kurzbefehle der Werkzeugleiste legst (z. B. Tab-Wechsel, Neu laden, Vor/Zurück oder Einstellungen öffnen).
-
-<b>💾 Lokale Backups</b><br>
-Exportiere und importiere alle Lesezeichen, deinen Verlauf, gespeicherte Domain-Profile und App-Einstellungen lokal - ideal für den Umzug auf ein neues Gerät oder eine Neuinstallation.
+<b>🎨 Einhand-Bedienung & Werkzeuge</b>
+Passt sich per Material You an das helle oder dunkle Systemdesign sowie dynamische Farben ab Android 12+ an – alle Bedienelemente liegen griffgünstig unten.
+• <b>Smarte Leiste & Gesten:</b> Blendet sich beim Scrollen aus und unterstützt knapp 20 frei belegbare Aktionen per 4-Wege-Wischgeste und langem Drücken.
+• <b>Lesezeichen-Filter:</b> Sortiert Favoriten mit farbigen Kategorien, direkt erreichbar per langem Druck auf das Lesezeichen-Symbol.
+• <b>Tabs & Sitzungen:</b> Öffnet externe Links im Hintergrund, stellt Sitzungen wieder her, hält das Display aktiv und bietet den Katzen-Modus 😺.
+• <b>Lokale Sicherung:</b> Exportiert und importiert Lesezeichen, Verlauf, Domain-Profile und Einstellungen komplett offline.

@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">付费内容 — 打开原网页</string>
+    <string name="reader_meta_words">字数：</string>
+    <string name="reader_meta_published">发布于：</string>
+    <string name="reader_meta_updated">更新于：</string>
+    <string name="reader_meta_author">作者：</string>
+
+    <string name="reader_original_site">原网页</string>
+    <string name="reader_embedded_content">已隐藏嵌入内容 — 打开原网页</string>
+
+    <string name="setting_reader">Chế độ đọc</string>
+    <string name="setting_reader_error">Không tìm thấy bài viết.</string>
+    <string name="notification_player">Vuốt để dừng</string>
+    <string name="settings_player">Âm thanh trong nền</string>
+
     <string name="adblock_list_standard">标准 (HaGeZi Light – 推荐)</string>
     <string name="adblock_list_strict">严格 (HaGeZi Pro – 最大保护)</string>
     <string name="adblock_list_classic">经典 (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">仅从备份中恢复数据库</string>
     <string name="pref_restore_db_title">恢复数据库</string>
     <string name="settings_data_all">所有数据</string>
+    <string name="klingon_mode_enabled">"启用克林贡语 (tlhIngan Hol)。🖖 "</string>
 </resources>

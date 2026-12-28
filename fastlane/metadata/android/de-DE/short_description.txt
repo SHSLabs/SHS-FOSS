@@ -1,1 +1,1 @@
-Schlanker Android-Browser mit Fokus auf Datenschutz, Reader Mode & AdBlock.
+Datenschutz-Browser mit AdBlock, Domain-Regeln, Lesemodus & Einhand-Bedienung.

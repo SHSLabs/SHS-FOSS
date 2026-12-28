@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Περιεχόμενο επί πληρωμή — άνοιγμα αρχικής σελίδας</string>
+    <string name="reader_meta_words">Λέξεις:</string>
+    <string name="reader_meta_published">Δημοσιεύτηκε:</string>
+    <string name="reader_meta_updated">Ενημερώθηκε:</string>
+    <string name="reader_meta_author">Συντάκτης:</string>
+
+    <string name="reader_original_site">Αρχική σελίδα</string>
+    <string name="reader_embedded_content">Κρυφό ενσωματωμένο περιεχόμενο — άνοιγμα αρχικής σελίδας</string>
+
+    <string name="setting_reader">Λειτουργία ανάγνωσης</string>
+    <string name="setting_reader_error">Δεν βρέθηκε άρθρο.</string>
+    <string name="notification_player">Σύρετε για διακοπή</string>
+    <string name="settings_player">Ήχος στο παρασκήνιο</string>
+
     <string name="adblock_list_standard">Τυπικό (HaGeZi Light – Προτείνεται)</string>
     <string name="adblock_list_strict">Αυστηρό (HaGeZi Pro – Μέγιστη προστασία)</string>
     <string name="adblock_list_classic">Κλασικό (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Επαναφορά μόνο των βάσεων δεδομένων από αντίγραφο ασφαλείας</string>
     <string name="pref_restore_db_title">Επαναφορά βάσης δεδομένων</string>
     <string name="settings_data_all">Όλα τα δεδομένα</string>
+    <string name="klingon_mode_enabled">"Ενεργοποίηση γλώσσας Κλίνγκον (tlhIngan Hol). 🖖 "</string>
 </resources>

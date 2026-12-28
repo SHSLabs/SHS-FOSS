@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Betaalmuur — originele site openen</string>
+    <string name="reader_meta_words">Woorden:</string>
+    <string name="reader_meta_published">Gepubliceerd:</string>
+    <string name="reader_meta_updated">Bijgewerkt:</string>
+    <string name="reader_meta_author">Auteur:</string>
+
+    <string name="reader_original_site">Originele site</string>
+    <string name="reader_embedded_content">Verborgen ingesloten inhoud — originele site openen</string>
+
+    <string name="setting_reader">Leesmodus</string>
+    <string name="setting_reader_error">Geen artikel gevonden.</string>
+    <string name="notification_player">Veeg om te stoppen</string>
+    <string name="settings_player">Audio op de achtergrond</string>
+
     <string name="adblock_list_standard">Standaard (HaGeZi Light – Aanbevolen)</string>
     <string name="adblock_list_strict">Strikt (HaGeZi Pro – Maximale bescherming)</string>
     <string name="adblock_list_classic">Klassiek (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Herstelt alleen de databases uit een back-up</string>
     <string name="pref_restore_db_title">Database herstellen</string>
     <string name="settings_data_all">Alle gegevens</string>
+    <string name="klingon_mode_enabled">"Klingon-taal inschakelen (tlhIngan Hol). 🖖 "</string>
 </resources>

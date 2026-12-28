@@ -21,6 +21,7 @@ public class MediaPlaybackService extends Service {
     private static final String CHANNEL_ID = "bg_media_channel";
     private static final int NOTIFICATION_ID = 9911;
     public static final String ACTION_PLAY = "de.baumann.browser.ACTION_PLAY_MEDIA";
+    public static final String ACTION_PAUSE = "de.baumann.browser.ACTION_PAUSE_MEDIA";
     public static final String ACTION_STOP = "de.baumann.browser.ACTION_STOP_MEDIA";
     public static final String EXTRA_URL = "extra_media_url";
     public static final String EXTRA_TITLE = "extra_media_title";
@@ -36,6 +37,13 @@ public class MediaPlaybackService extends Service {
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             stopPlaybackAndSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_PAUSE.equals(action)) {
+            if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+                mediaPlayer.pause();
+            }
             return START_NOT_STICKY;
         }
 
@@ -56,6 +64,9 @@ public class MediaPlaybackService extends Service {
 
     private void startNativeAudio(String url) {
         if (url.equals(currentUrl) && mediaPlayer != null) {
+            if (!mediaPlayer.isPlaying()) {
+                mediaPlayer.start();
+            }
             return;
         }
         currentUrl = url;
@@ -132,7 +143,7 @@ public class MediaPlaybackService extends Service {
             }
         }
         if (wakeLock != null && !wakeLock.isHeld()) {
-            wakeLock.acquire(4 * 60 * 60 * 1000L); // 4 Stunden Sicherheits-Timeout
+            wakeLock.acquire(4 * 60 * 60 * 1000L);
         }
     }
 

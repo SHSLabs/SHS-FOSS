@@ -36,14 +36,16 @@ public class TrackingUtils {
     };
 
     private static final String[] TRACKER_PREFIXES = {
-            "utm_", "at_", "wtmc", "xtor", "mtm_", "pk_", "hsa_", "mc_", "vero_", "oly_", "wt_", "itm_", "ns_", "cmp_", "pf_rd_", "pd_rd_"
+            "utm_", "at_", "wtmc", "xtor", "mtm_", "pk_", "hsa_", "mc_", "vero_", "oly_", "wt_", "itm_", "ns_", "cmp_", "pf_rd_", "pd_rd_", "_trk"
     };
 
     private static final Set<String> TRACKER_KEYS = Set.of(
             "campaign", "source", "medium", "wt_mc", "icid", "ocid", "fbclid", "gclid", "gclsrc", "dclid",
             "wbraid", "gbraid", "msclkid", "twclid", "ttclid", "li_fat_id", "igshid", "igsh", "si", "feature",
             "yclid", "_openstat", "wickedid", "zanpid", "ref_src", "ref_url",
-            "rdt", "share_id", "_hsenc", "_hsmi", "mkt_tok"
+            "rdt", "share_id", "_hsenc", "_hsmi", "mkt_tok",
+            "qid", "sr", "crid", "sprefix", "dib", "dib_tag", "keywords",
+            "mkcid", "mkevt", "mkrid", "campid", "toolid", "customid"
     );
 
     private static boolean isTrackingFilterDisabled(@NonNull Context context, @NonNull String url) {
@@ -152,13 +154,24 @@ public class TrackingUtils {
                 return url;
             }
 
+            String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
+            String rawPath = uri.getEncodedPath();
+            if (rawPath != null && host.contains("amazon.")) {
+                int refIdx = rawPath.indexOf("/ref=");
+                if (refIdx != -1) {
+                    String cleanPath = rawPath.substring(0, refIdx);
+                    uri = uri.buildUpon().encodedPath(cleanPath.isEmpty() ? "/" : cleanPath).build();
+                    url = uri.toString();
+                    removed.add("ref");
+                }
+            }
+
             String rawQuery = uri.getEncodedQuery();
             String rawFragment = uri.getEncodedFragment();
             if ((rawQuery == null || rawQuery.isEmpty()) && (rawFragment == null || rawFragment.isEmpty())) {
                 return url;
             }
 
-            String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
             String path = uri.getPath() != null ? uri.getPath().toLowerCase(Locale.ROOT) : "";
 
             boolean looksLikeRedirect = path.isEmpty() || path.equals("/")

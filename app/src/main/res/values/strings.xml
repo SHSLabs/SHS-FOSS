@@ -188,18 +188,21 @@
     <string name="permission_mic">Microphone</string>
     <string name="permission_disabled">Disabled in actual profile.</string>
     <string name="tracking">Remove tracking parameters</string>
-
     <string name="setting_title_profiles_permissions">Site permissions</string>
     <string name="setting_title_profiles_storage">Cookies &amp; site data</string>
     <string name="setting_title_profiles_content">Content &amp; display</string>
-
     <string name="setting_reader">Reading mode</string>
-    <string name="setting_reader_time">Reading time</string>
-    <string name="setting_reader_article">articles</string>
-    <string name="setting_reader_orig">Original site</string>
     <string name="setting_reader_error">No article found.</string>
     <string name="notification_player">Swipe to stop</string>
     <string name="settings_player">Audio in background</string>
+    <string name="klingon_mode_enabled">Enable Klingon language (tlhIngan Hol). 🖖</string>
 
+    <string name="reader_original_site">Original site</string>
+    <string name="reader_embedded_content">Hidden embeds — open original site</string>
+    <string name="reader_paywall_content">Paywall — open original site</string>
+    <string name="reader_meta_words">Words:</string>
+    <string name="reader_meta_published">Published:</string>
+    <string name="reader_meta_updated">Updated:</string>
+    <string name="reader_meta_author">Author:</string>
 
 </resources>

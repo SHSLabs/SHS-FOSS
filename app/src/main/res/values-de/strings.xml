@@ -187,9 +187,19 @@
     <string name="cat_mode_enabled">Katzen-Modus aktivieren 😻</string>
 
     <string name="setting_reader">Lesemodus</string>
-    <string name="setting_reader_orig">Originalseite</string>
     <string name="setting_reader_error">Kein Artikel gefunden.</string>
-    <string name="notification_player">Wischen zum Beenden</string>
+    <string name="notification_player">Zum Stoppen wischen</string>
     <string name="settings_player">Audio im Hintergrund</string>
+    <string name="klingon_mode_enabled">"Klingonische Sprache aktivieren (tlhIngan Hol). 🖖 "</string>
+
+    <string name="reader_paywall_content">Bezahlschranke — Originalseite öffnen</string>
+    <string name="reader_meta_words">Wörter:</string>
+    <string name="reader_meta_published">Veröffentlicht:</string>
+    <string name="reader_meta_updated">Aktualisiert:</string>
+    <string name="reader_meta_author">Autor:</string>
+
+    <string name="reader_original_site">Originalseite</string>
+    <string name="reader_embedded_content">Ausgeblendete Einbettungen — Originalseite öffnen</string>
+
 
 </resources>

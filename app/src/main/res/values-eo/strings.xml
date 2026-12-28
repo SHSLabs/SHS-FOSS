@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Pagmuro — malfermi originalan paĝon</string>
+    <string name="reader_meta_words">Vortoj:</string>
+    <string name="reader_meta_published">Publikigita:</string>
+    <string name="reader_meta_updated">Ĝisdatigita:</string>
+    <string name="reader_meta_author">Aŭtoro:</string>
+
+    <string name="reader_original_site">Originala paĝo</string>
+    <string name="reader_embedded_content">Kaŝitaj enkorpigoj — malfermi originalan paĝon</string>
+
+    <string name="setting_reader">Lega reĝimo</string>
+    <string name="setting_reader_error">Neniu artikolo trovita.</string>
+    <string name="notification_player">Ŝovu por haltigi</string>
+    <string name="settings_player">Sono en la fono</string>
+
     <string name="adblock_list_standard">Norma (HaGeZi Light – Rekomendita)</string>
     <string name="adblock_list_strict">Strikta (HaGeZi Pro – Maksimuma protekto)</string>
     <string name="adblock_list_classic">Klasika (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="setting_overView_onStart">Montri superrigardon ĉe lanĉo</string>
     <string name="cat_mode_enabled">Aktivigi katan reĝimon 😻</string>
     <string name="setting_gesture_12">Informa dialogo</string>
+    <string name="klingon_mode_enabled">"Ebligi la klingonan lingvon (tlhIngan Hol). 🖖 "</string>
 </resources>

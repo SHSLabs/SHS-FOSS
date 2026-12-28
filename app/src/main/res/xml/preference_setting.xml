@@ -70,20 +70,20 @@
         <CheckBoxPreference
             android:icon="@drawable/icon_refresh"
             android:defaultValue="false"
-            android:key="sp_reloadTabs"
+            android:key="restore_tabs_always"
             android:summary="@string/setting_summary_tabsReload" />
-
-        <CheckBoxPreference
-            android:icon="@drawable/icon_restart"
-            android:defaultValue="true"
-            android:key="sp_restoreTabs"
-            android:summary="@string/setting_summary_tabsRestore" />
 
         <CheckBoxPreference
             android:icon="@drawable/icon_cat_happy"
             android:defaultValue="false"
             android:key="cat_mode_enabled"
             android:summary="@string/cat_mode_enabled" />
+        
+        <CheckBoxPreference
+            android:icon="@drawable/icon_klingon"
+            android:defaultValue="false"
+            android:key="klingon"
+            android:summary="@string/klingon_mode_enabled" />
 
     </PreferenceCategory>
 

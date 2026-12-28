@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Плаћени садржај — отвори изворни сајт</string>
+    <string name="reader_meta_words">Речи:</string>
+    <string name="reader_meta_published">Објављено:</string>
+    <string name="reader_meta_updated">Ажурирано:</string>
+    <string name="reader_meta_author">Аутор:</string>
+
+    <string name="reader_original_site">Изворни сајт</string>
+    <string name="reader_embedded_content">Скривени уграђени садржај — отвори изворни сајт</string>
+
+    <string name="setting_reader">Режим читања</string>
+    <string name="setting_reader_error">Чланак није пронађен.</string>
+    <string name="notification_player">Превуците да зауставите</string>
+    <string name="settings_player">Звук у позадини</string>
+
     <string name="adblock_list_standard">Стандардни (HaGeZi Light – Препоручено)</string>
     <string name="adblock_list_strict">Строги (HaGeZi Pro – Максимална заштита)</string>
     <string name="adblock_list_classic">Класични (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Враћа само базе података из резервне копије</string>
     <string name="pref_restore_db_title">Врати базу података</string>
     <string name="settings_data_all">Сви подаци</string>
+    <string name="klingon_mode_enabled">"Омогући клингонски језик (tlhIngan Hol). 🖖 "</string>
 </resources>

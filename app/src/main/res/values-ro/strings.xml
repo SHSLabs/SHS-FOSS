@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Conținut cu plată — deschide site-ul original</string>
+    <string name="reader_meta_words">Cuvinte:</string>
+    <string name="reader_meta_published">Publicat:</string>
+    <string name="reader_meta_updated">Actualizat:</string>
+    <string name="reader_meta_author">Autor:</string>
+
+    <string name="reader_original_site">Site-ul original</string>
+    <string name="reader_embedded_content">Conținut încorporat ascuns — deschide site-ul original</string>
+
+    <string name="setting_reader">Mod de citire</string>
+    <string name="setting_reader_error">Niciun articol găsit.</string>
+    <string name="notification_player">Glisează pentru a opri</string>
+    <string name="settings_player">Audio în fundal</string>
+
     <string name="adblock_list_standard">Standard (HaGeZi Light – Recomandat)</string>
     <string name="adblock_list_strict">Strict (HaGeZi Pro – Protecție maximă)</string>
     <string name="adblock_list_classic">Clasic (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Restaurează doar bazele de date dintr-o copie de rezervă</string>
     <string name="pref_restore_db_title">Restaurează baza de date</string>
     <string name="settings_data_all">Toate datele</string>
+    <string name="klingon_mode_enabled">"Activează limba klingoniană (tlhIngan Hol). 🖖 "</string>
 </resources>

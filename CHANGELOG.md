@@ -1,10 +1,14 @@
-### v 26 (WIP)
+### v 26 Helen Keller
 
-- **New:** Brand-new Reader Mode with homepage overview cards, favicon & reading time badge, strict CSP, and Material styling
+*Helen Adams Keller (1880–1968) was an American author, disability rights advocate, political activist, and lecturer who championed accessibility, social justice, and women's suffrage.*
+
+- **New:** Reader Mode with homepage overview cards, auto-generated Table of Contents (29+ languages), word count & metadata badges, strict CSP, WCAG 2.1 AA accessibility, and Material styling
 - **New:** Background media playback with screen-off support and notification controls
 - **Fix:** Use outlined buttons in app bar for better accessibility and visibility
 - **Fix:** Remove `X-Requested-With` header to increase anonymity (#1303)
 - **Fix:** Broken themed app icon (#1304)
+- **Fix:** Local websites cannot be loaded (#1302)
+- **Fix:** Remove tracking parameters reliably, including Amazon and eBay links (#1309)
 - **Cleanup:** Removed deprecated `DNT` header (`Sec-GPC` remains active)
 
 

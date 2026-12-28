@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Betalvägg — öppna ursprunglig webbplats</string>
+    <string name="reader_meta_words">Ord:</string>
+    <string name="reader_meta_published">Publicerad:</string>
+    <string name="reader_meta_updated">Uppdaterad:</string>
+    <string name="reader_meta_author">Författare:</string>
+
+    <string name="reader_original_site">Ursprunglig webbplats</string>
+    <string name="reader_embedded_content">Dolt inbäddat innehåll — öppna ursprunglig webbplats</string>
+
+    <string name="setting_reader">Läsläge</string>
+    <string name="setting_reader_error">Ingen artikel hittades.</string>
+    <string name="notification_player">Svep för att stoppa</string>
+    <string name="settings_player">Ljud i bakgrunden</string>
+
     <string name="adblock_list_standard">Standard (HaGeZi Light – Rekommenderas)</string>
     <string name="adblock_list_strict">Strikt (HaGeZi Pro – Maximalt skydd)</string>
     <string name="adblock_list_classic">Klassisk (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Återställer endast databaser från en säkerhetskopia</string>
     <string name="pref_restore_db_title">Återställ databas</string>
     <string name="settings_data_all">All data</string>
+    <string name="klingon_mode_enabled">"Aktivera klingonska (tlhIngan Hol). 🖖 "</string>
 </resources>

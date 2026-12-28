@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Konten berbayar — buka situs asli</string>
+    <string name="reader_meta_words">Kata:</string>
+    <string name="reader_meta_published">Diterbitkan:</string>
+    <string name="reader_meta_updated">Diperbarui:</string>
+    <string name="reader_meta_author">Penulis:</string>
+
+    <string name="reader_original_site">Situs asli</string>
+    <string name="reader_embedded_content">Sematkan tersembunyi — buka situs asli</string>
+
+    <string name="setting_reader">Mode baca</string>
+    <string name="setting_reader_error">Artikel tidak ditemukan.</string>
+    <string name="notification_player">Geser untuk menghentikan</string>
+    <string name="settings_player">Audio di latar belakang</string>
+
     <string name="adblock_list_standard">Standar (HaGeZi Light – Disarankan)</string>
     <string name="adblock_list_strict">Ketat (HaGeZi Pro – Perlindungan Maksimal)</string>
     <string name="adblock_list_classic">Klasik (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Hanya memulihkan basis data dari cadangan</string>
     <string name="pref_restore_db_title">Pulihkan basis data</string>
     <string name="settings_data_all">Semua data</string>
+    <string name="klingon_mode_enabled">"Aktifkan bahasa Klingon (tlhIngan Hol). 🖖 "</string>
 </resources>

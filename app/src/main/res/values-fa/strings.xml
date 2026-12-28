@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">محتوای غیررایگان — باز کردن صفحه اصلی</string>
+    <string name="reader_meta_words">کلمات:</string>
+    <string name="reader_meta_published">انتشار:</string>
+    <string name="reader_meta_updated">به‌روزرسانی:</string>
+    <string name="reader_meta_author">نویسنده:</string>
+
+    <string name="reader_original_site">سایت اصلی</string>
+    <string name="reader_embedded_content">محتوای تعبیه‌شده پنهان — باز کردن صفحه اصلی</string>
+
+    <string name="setting_reader">حالت مطالعه</string>
+    <string name="setting_reader_error">مقاله‌ای یافت نشد.</string>
+    <string name="notification_player">برای توقف بکشید</string>
+    <string name="settings_player">پخش صدا در پس‌زمینه</string>
+
     <string name="adblock_list_standard">استاندارد (HaGeZi Light – پیشنهادی)</string>
     <string name="adblock_list_strict">سخت‌گیرانه (HaGeZi Pro – حداکثر محافظت)</string>
     <string name="adblock_list_classic">کلاسیک (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">بازیابی فقط پایگاه‌های داده از نسخه پشتیبان</string>
     <string name="pref_restore_db_title">بازیابی پایگاه داده</string>
     <string name="settings_data_all">تمام داده‌ها</string>
+    <string name="klingon_mode_enabled">"فعال‌سازی زبان کلینگان (tlhIngan Hol). 🖖 "</string>
 </resources>

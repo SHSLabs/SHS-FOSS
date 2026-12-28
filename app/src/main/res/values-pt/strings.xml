@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Conteúdo pago — abrir site original</string>
+    <string name="reader_meta_words">Palavras:</string>
+    <string name="reader_meta_published">Publicado:</string>
+    <string name="reader_meta_updated">Atualizado:</string>
+    <string name="reader_meta_author">Autor:</string>
+
+    <string name="reader_original_site">Site original</string>
+    <string name="reader_embedded_content">Conteúdo incorporado oculto — abrir site original</string>
+
+    <string name="setting_reader">Modo de leitura</string>
+    <string name="setting_reader_error">Nenhum artigo encontrado.</string>
+    <string name="notification_player">Deslize para parar</string>
+    <string name="settings_player">Áudio em segundo plano</string>
+
     <string name="adblock_list_standard">Padrão (HaGeZi Light – Recomendado)</string>
     <string name="adblock_list_strict">Rigoroso (HaGeZi Pro – Proteção máxima)</string>
     <string name="adblock_list_classic">Clássico (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Restaura apenas os bancos de dados de um backup</string>
     <string name="pref_restore_db_title">Restaurar banco de dados</string>
     <string name="settings_data_all">Todos os dados</string>
+    <string name="klingon_mode_enabled">"Ativar idioma klingon (tlhIngan Hol). 🖖 "</string>
 </resources>

@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Ücretli içerik — orijinal siteyi aç</string>
+    <string name="reader_meta_words">Kelime:</string>
+    <string name="reader_meta_published">Yayınlanma:</string>
+    <string name="reader_meta_updated">Güncellenme:</string>
+    <string name="reader_meta_author">Yazar:</string>
+
+    <string name="reader_original_site">Orijinal site</string>
+    <string name="reader_embedded_content">Gizli gömülü içerik — orijinal siteyi aç</string>
+
+    <string name="setting_reader">Okuma modu</string>
+    <string name="setting_reader_error">Makale bulunamadı.</string>
+    <string name="notification_player">Durdurmak için kaydırın</string>
+    <string name="settings_player">Arka planda ses</string>
+
     <string name="adblock_list_standard">Standart (HaGeZi Light – Önerilen)</string>
     <string name="adblock_list_strict">Sıkı (HaGeZi Pro – Maksimum Koruma)</string>
     <string name="adblock_list_classic">Klasik (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Yedekten yalnızca veritabanlarını geri yükler</string>
     <string name="pref_restore_db_title">Veritabanını geri yükle</string>
     <string name="settings_data_all">Tüm veriler</string>
+    <string name="klingon_mode_enabled">"Klingon dilini etkinleştir (tlhIngan Hol). 🖖 "</string>
 </resources>

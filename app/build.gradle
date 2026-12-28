@@ -15,8 +15,8 @@ android {
         minSdk 29
         targetSdk 37
 
-        versionCode 162
-        versionName "25.2"
+        versionCode 163
+        versionName "26"
     }
 
     buildTypes {
@@ -24,8 +24,12 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            // Diese Zeile hinzufügen, um den Release-Build direkt über Android Studio zu installieren:
+            signingConfig signingConfigs.debug
         }
     }
+
 
     lint {
         checkReleaseBuilds false

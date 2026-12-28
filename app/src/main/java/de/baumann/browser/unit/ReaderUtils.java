@@ -8,6 +8,8 @@ import android.text.Html;
 import android.view.View;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,7 +18,10 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import de.baumann.browser.R;
 import de.baumann.browser.view.NinjaWebView;
@@ -24,296 +29,368 @@ import de.baumann.browser.view.NinjaWebView;
 public class ReaderUtils {
 
     private static String cachedReadabilityJs;
+    private static String cachedExtractorJs;
+    private static String cachedOverviewJs;
+    private static String cachedSharedJs;
     private static final int READER_HIDE_TAG_KEY = 0x7F0A9911;
+    private static final int READER_RELOADED_URL_TAG_KEY = 0x7F0A9912;
 
-    private static String buildFaviconOrGlobeHtml(android.graphics.Bitmap favicon) {
+    private static String buildFooterIconHtml(android.graphics.Bitmap favicon) {
         if (favicon != null && !favicon.isRecycled()) {
             try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream()) {
                 favicon.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, baos);
                 String base64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
-                return "<img src=\"data:image/png;base64," + base64 + "\" style=\"width: 15px; height: 15px; margin: 0; border: none; border-radius: 4px; background: #ffffff; padding: 1px; display: inline-block; flex-shrink: 0;\">";
+                return "<img class=\"reader-favicon\" alt=\"\" src=\"data:image/png;base64," + base64 + "\">";
             } catch (Exception ignored) {}
         }
-        return "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\">" +
-                "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>" +
-                "<line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"></line>" +
-                "<path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"></path>" +
-                "</svg>";
+        return "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\">" +
+                "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"></rect><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"></rect>" +
+                "<rect x=\"14\" y=\"14\" width=\"7\" height=\"7\"></rect><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"></rect></svg>";
     }
 
+    private static String getCleanDomain(String currentUrl) {
+        try {
+            String domain = Uri.parse(currentUrl).getHost();
+            if (domain != null) {
+                return domain.startsWith("www.") ? domain.substring(4) : domain;
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+    @NonNull
+    public static String stripReaderTag(@Nullable String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+        return url.replaceFirst("[#?&](?:reader|no_).*", "");
+    }
+
+    public static boolean handleReaderCopyUrl(@NonNull Context context, @Nullable String url) {
+        if (url == null || !url.startsWith("https://reader-copy.invalid")) return false;
+        try {
+            String text = Uri.parse(url).getQueryParameter("text");
+            if (text != null) {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("code", text));
+                }
+            }
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    private static String stripLeadingSeparators(String text) {
+        if (text == null) return "";
+        return text.replaceFirst("^[\\s:|\\-–—•»›.,;/]+", "").trim();
+    }
+
+    private static String deduplicateTitle(String rawTitle, String line2Text) {
+        if (rawTitle == null) return "";
+        String title = stripLeadingSeparators(rawTitle.replaceAll("\\s+", " "));
+        if (title.isEmpty()) return "";
+
+        String[] dupSplit = title.split("\\s+[|\\-–—:•»›]\\s+", 2);
+        if (dupSplit.length == 2) {
+            String first = dupSplit[0].trim();
+            String rest = stripLeadingSeparators(dupSplit[1]);
+            if (!first.isEmpty() && rest.toLowerCase(Locale.ROOT).startsWith(first.toLowerCase(Locale.ROOT))) {
+                String afterRepeat = stripLeadingSeparators(rest.substring(first.length()));
+                if (afterRepeat.length() >= 6) {
+                    title = first + ": " + afterRepeat;
+                }
+            }
+        }
+
+        if (line2Text != null && !line2Text.trim().isEmpty()) {
+            List<String> segments = new ArrayList<>();
+            segments.add(line2Text.trim());
+            for (String part : line2Text.split("\\s*•\\s*")) {
+                String p = part.trim();
+                if (p.length() >= 3) segments.add(p);
+            }
+
+            for (String seg : segments) {
+                String lowerTitle = title.toLowerCase(Locale.ROOT);
+                String lowerSeg = seg.toLowerCase(Locale.ROOT);
+                if (lowerTitle.startsWith(lowerSeg)) {
+                    String rest = stripLeadingSeparators(title.substring(seg.length()));
+                    if (rest.length() >= 6) {
+                        title = rest;
+                    }
+                } else if (lowerTitle.endsWith(lowerSeg)) {
+                    String head = title.substring(0, title.length() - seg.length())
+                            .replaceFirst("[\\s:|\\-–—•»›.,;/]+$", "").trim();
+                    if (head.length() >= 6) {
+                        title = head;
+                    }
+                }
+            }
+        }
+        return stripLeadingSeparators(title);
+    }
+
+
+    private static String extractCategoryHeading(String rawTitle, String siteName, String domain, String currentUrl) {
+        try {
+            String path = Uri.parse(currentUrl).getPath();
+            if (path == null || path.isEmpty() || path.equals("/")) return "";
+        } catch (Exception ignored) {
+            return "";
+        }
+        if (rawTitle == null || rawTitle.trim().isEmpty() || rawTitle.startsWith("http") || rawTitle.startsWith("data:")) {
+            return "";
+        }
+        String[] parts = rawTitle.trim().split("\\s+[|\\-–—:•»›]\\s+");
+        String cand = parts[0].trim();
+        String lowerCand = cand.toLowerCase(Locale.ROOT);
+        String lowerSite = siteName != null ? siteName.trim().toLowerCase(Locale.ROOT) : "";
+        String lowerDom = domain != null ? domain.trim().toLowerCase(Locale.ROOT) : "";
+        String domBase = lowerDom.contains(".") ? lowerDom.substring(0, lowerDom.indexOf('.')) : lowerDom;
+
+        if ((!lowerSite.isEmpty() && lowerCand.equals(lowerSite)) || (!lowerDom.isEmpty() && lowerCand.equals(lowerDom)) || (!domBase.isEmpty() && lowerCand.equals(domBase))) {
+            if (parts.length > 1) {
+                cand = parts[1].trim();
+                lowerCand = cand.toLowerCase(Locale.ROOT);
+            } else {
+                return "";
+            }
+        }
+        if (cand.length() < 2 || cand.length() > 60 || lowerCand.equals(lowerSite) || lowerCand.equals(lowerDom)) {
+            return "";
+        }
+        return cand;
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private static void enableOverviewMode(final NinjaWebView webView, final String currentUrl) {
-        enableOverviewModeInternal(webView, currentUrl, 0);
+        enableOverviewModeInternal(webView, currentUrl, 0, false);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private static void enableOverviewModeInternal(final NinjaWebView webView, final String currentUrl, final int attempt) {
+    private static void enableOverviewModeInternal(final NinjaWebView webView, final String currentUrl, final int attempt, final boolean isFallback) {
         final boolean wasJsEnabled = webView.getSettings().getJavaScriptEnabled();
+        if (cachedOverviewJs == null || cachedSharedJs == null) {
+            try {
+                if (cachedSharedJs == null) cachedSharedJs = loadAssetJs(webView.getContext(), "reader_shared.js");
+                if (cachedOverviewJs == null) cachedOverviewJs = loadAssetJs(webView.getContext(), "reader_overview.js");
+            } catch (Exception e) {
+                if (isFallback) {
+                    handleReaderFailureOrReload(webView, currentUrl);
+                } else {
+                    renderReaderErrorPage(webView, currentUrl);
+                }
+                return;
+            }
+        }
         if (!wasJsEnabled) {
             webView.getSettings().setJavaScriptEnabled(true);
         }
 
-        String overviewJs = "(function() {" +
-                "  try {" +
-                "    if (document.documentElement.hasAttribute('data-foss-reader')) return 'ALREADY_READER';" +
-                "    function abs(u) {" +
-                "      if (!u || u.startsWith('data:') || u.startsWith('blob:')) return '';" +
-                "      try { return new URL(u.trim(), window.location.href).href; } catch(e) { return ''; }" +
-                "    }" +
-                "    function isValidImg(u) {" +
-                "      if (!u || !u.startsWith('http')) return false;" +
-                "      if (/\\.(svg|gif)(\\?|#|$)/i.test(u)) return false;" +
-                "      if (/1x1|spacer|pixel|blank|transparent|logo|icon|avatar|badge|emoji/i.test(u)) return false;" +
-                "      if (u.indexOf('/14/') !== -1) return false;" +
-                "      return true;" +
-                "    }" +
-                "    function fromSrcset(ss) {" +
-                "      if (!ss) return '';" +
-                "      var parts = ss.split(',');" +
-                "      for (var i = parts.length - 1; i >= 0; i--) {" +
-                "        var candidate = abs(parts[i].trim().split(/\\s+/)[0]);" +
-                "        if (isValidImg(candidate)) return candidate;" +
-                "      }" +
-                "      return '';" +
-                "    }" +
-                "    function extractImgFromEl(root) {" +
-                "      if (!root) return '';" +
-                "      var allCandidates = [root];" +
-                "      root.querySelectorAll('*').forEach(function(n) { allCandidates.push(n); });" +
-                "      for (var c = 0; c < allCandidates.length; c++) {" +
-                "        var el = allCandidates[c];" +
-                "        var tag = el.tagName;" +
-                "        if (tag === 'META' || tag === 'LINK') {" +
-                "          var mUrl = abs(el.getAttribute('content') || el.getAttribute('href') || '');" +
-                "          if (isValidImg(mUrl)) return mUrl;" +
-                "        }" +
-                "        if (tag === 'SOURCE' || tag === 'IMG') {" +
-                "          var u = fromSrcset(el.getAttribute('data-srcset') || el.getAttribute('srcset') || '') ||" +
-                "                  abs(el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-original') || el.getAttribute('data-image') || el.currentSrc || el.src || '');" +
-                "          if (isValidImg(u)) return u;" +
-                "        }" +
-                "        var attrBg = abs(el.getAttribute('data-bg') || el.getAttribute('data-background-image') || el.getAttribute('data-thumbnail-src') || '');" +
-                "        if (isValidImg(attrBg)) return attrBg;" +
-                "        var st = el.getAttribute('style') || '';" +
-                "        if (st.indexOf('url(') !== -1) {" +
-                "          var bm = st.match(/url\\([\"']?([^\"')]+)[\"']?\\)/i);" +
-                "          if (bm) { var uBg = abs(bm[1]); if (isValidImg(uBg)) return uBg; }" +
-                "        }" +
-                "      }" +
-                "      return '';" +
-                "    }" +
-                "    var linksByHref = {};" +
-                "    document.querySelectorAll('a[href]').forEach(function(link) {" +
-                "      if (!link.href || !link.href.startsWith('http')) return;" +
-                "      var clean = link.href.split('#')[0];" +
-                "      if (!linksByHref[clean]) linksByHref[clean] = [];" +
-                "      linksByHref[clean].push(link);" +
-                "    });" +
-                "    var seen = {};" +
-                "    var items = [];" +
-                "    document.querySelectorAll('article a, .post a, [class*=\"teaser\"] a, h1 a, h2 a, h3 a, a h2, a h3').forEach(function(el) {" +
-                "      if (el.closest('nav, footer, [role=\"navigation\"], [class*=\"menu\"], [class*=\"nav\"], [aria-hidden=\"true\"]')) return;" +
-                "      if (el.closest('header') && !el.closest('article, main, .post, [class*=\"teaser\"]')) return;" +
-                "      var a = el.tagName === 'A' ? el : el.closest('a');" +
-                "      if (!a || !a.href || !a.href.startsWith('http')) return;" +
-                "      var href = a.href.split('#')[0];" +
-                "      if (seen[href] || href === window.location.href.split('#')[0]) return;" +
-                "      var title = (el.textContent || a.textContent || '').replace(/\\s+/g, ' ').trim();" +
-                "      if (title.length < 18 || title.length > 180) return;" +
-                "      var lower = title.toLowerCase();" +
-                "      if (/\\b(abo|newsletter|spenden|login|anmelden|registrieren|subscribe|sign in|donate|register)\\b/.test(lower)) return;" +
-                "      seen[href] = true;" +
-                "      var box = a.closest('article, .post, .post-outer, .hentry, [class*=\"teaser\"], [class*=\"card\"], [class*=\"story\"], li, section');" +
-                "      var imgUrl = extractImgFromEl(box);" +
-                "      if (!imgUrl && linksByHref[href]) {" +
-                "        for (var li = 0; li < linksByHref[href].length && !imgUrl; li++) {" +
-                "          var siblingLink = linksByHref[href][li];" +
-                "          imgUrl = extractImgFromEl(siblingLink) || extractImgFromEl(siblingLink.parentElement);" +
-                "        }" +
-                "      }" +
-                "      if (!imgUrl) {" +
-                "        var p = a.parentElement;" +
-                "        for (var depth = 0; depth < 5 && p && p.tagName !== 'BODY' && p.tagName !== 'MAIN'; depth++) {" +
-                "          if (p.querySelectorAll('h1, h2, h3').length <= 1) {" +
-                "            imgUrl = extractImgFromEl(p);" +
-                "            if (imgUrl) break;" +
-                "          }" +
-                "          p = p.parentElement;" +
-                "        }" +
-                "      }" +
-                "      var desc = '';" +
-                "      var kicker = '';" +
-                "      if (box) {" +
-                "        var pEl = box.querySelector('p, .post-body, .snippet, [class*=\"text\"], [class*=\"shorttext\"]');" +
-                "        if (pEl) {" +
-                "          desc = (pEl.textContent || '').replace(/\\s+/g, ' ').trim();" +
-                "          if (desc === title || desc.length < 25) desc = '';" +
-                "          if (desc.length > 220) desc = desc.substring(0, 217) + '...';" +
-                "        }" +
-                "        var k = box.querySelector('[class*=\"kicker\"], [class*=\"dachzeile\"], [class*=\"topline\"], [class*=\"category\"], [class*=\"ressort\"], h4');" +
-                "        if (k) {" +
-                "          kicker = (k.textContent || '').replace(/\\s+/g, ' ').trim();" +
-                "          if (kicker === title || kicker.length < 3 || kicker.length > 55) kicker = '';" +
-                "        }" +
-                "      }" +
-                "      items.push({ title: title, url: href, desc: desc, kicker: kicker, img: imgUrl });" +
-                "    });" +
-                "    if (items.length < 4) return 'null';" +
-                "    return JSON.stringify(items);" +
-                "  } catch (e) { return 'null'; }" +
-                "})();";
-        webView.evaluateJavascript(overviewJs, value -> {
-            if (!wasJsEnabled) {
-                webView.getSettings().setJavaScriptEnabled(false);
+        String wakeOverviewJs = "(function(){" +
+                "if(document.documentElement.hasAttribute('data-foss-reader'))return 'SKIP';" +
+                "window.__fossOverviewReady=false;" +
+                "var h=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);" +
+                "window.scrollTo(0,Math.min(900,Math.floor(h*0.3)));" +
+                "setTimeout(function(){window.scrollTo(0,0);window.__fossOverviewReady=true;},140);" +
+                "return 'OK';})();";
+
+        webView.evaluateJavascript(wakeOverviewJs, wakeRes -> {
+            if ("\"SKIP\"".equals(wakeRes)) {
+                restoreWebViewVisibility(webView);
+                return;
             }
-            try {
-                if ("\"ALREADY_READER\"".equals(value)) {
-                    restoreWebViewVisibility(webView);
-                    return;
-                }
-                if (value == null || value.equals("null") || value.length() < 20) {
-                    if (attempt < 1) {
-                        webView.postDelayed(() -> enableOverviewModeInternal(webView, currentUrl, attempt + 1), 500);
-                        return;
-                    }
-                    renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
-                    return;
-                }
-                String jsonStr = new JSONArray("[" + value + "]").getString(0);
-                JSONArray arr = new JSONArray(jsonStr);
-
-                boolean hasAnyImg = false;
-                for (int i = 0; i < arr.length(); i++) {
-                    if (!arr.getJSONObject(i).optString("img", "").isEmpty()) {
-                        hasAnyImg = true;
-                        break;
-                    }
-                }
-
-                // Blogger / Postillon Fallback: Bilder direkt aus dem öffentlichen JSON-Feed nachladen
-                if (!hasAnyImg && attempt == 0 && (currentUrl.contains("postillon") || currentUrl.contains("blogspot"))) {
-                    if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
-                    String feedJs = "(function(){" +
-                            "var xhr=new XMLHttpRequest();" +
-                            "xhr.open('GET','/feeds/posts/summary?alt=json&max-results=40',false);" +
-                            "try{xhr.send();if(xhr.status===200){" +
-                            "var d=JSON.parse(xhr.responseText);var map={};" +
-                            "(d.feed.entry||[]).forEach(function(e){" +
-                            "var u='';(e.link||[]).forEach(function(l){if(l.rel==='alternate')u=l.href;});" +
-                            "var th=e.media$thumbnail?e.media$thumbnail.url:'';" +
-                            "if(u&&th)map[u.replace(/^https?:/,'')]=th.replace(/\\/s\\d+(-c)?\\//,'/s800/').replace(/\\/w\\d+-h\\d+[^/]*\\//,'/w800/');" +
-                            "});return JSON.stringify(map);}}catch(e){}return '{}';})();";
-                    webView.evaluateJavascript(feedJs, mapVal -> {
-                        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(false);
-                        try {
-                            String mapStr = new JSONArray("[" + mapVal + "]").getString(0);
-                            JSONObject mapObj = new JSONObject(mapStr);
-                            for (int i = 0; i < arr.length(); i++) {
-                                JSONObject it = arr.getJSONObject(i);
-                                String key = it.optString("url", "").replaceFirst("^https?:", "");
-                                if (mapObj.has(key)) {
-                                    it.put("img", mapObj.getString(key));
-                                }
-                            }
-                        } catch (Exception ignored) {}
-                        renderOverviewCards(webView, currentUrl, arr, wasJsEnabled);
-                    });
-                    return;
-                }
-
-                renderOverviewCards(webView, currentUrl, arr, wasJsEnabled);
-            } catch (Exception e) {
-                renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
-            }
+            waitForOverviewAndExtract(webView, currentUrl, attempt, isFallback, wasJsEnabled, 0);
         });
     }
 
-    private static void renderOverviewCards(NinjaWebView webView, String currentUrl, JSONArray arr, boolean wasJsEnabled) {
-        try {
-            String host = "";
-            try {
-                String parsedHost = Uri.parse(currentUrl).getHost();
-                if (parsedHost != null) host = Html.escapeHtml(parsedHost.replaceFirst("^www\\.", ""));
-            } catch (Exception ignored) {}
+    @SuppressLint("SetJavaScriptEnabled")
+    private static void waitForOverviewAndExtract(final NinjaWebView webView, final String currentUrl, final int attempt, final boolean isFallback, final boolean wasJsEnabled, final int pollCount) {
+        if (webView == null) return;
+        String checkJs = "(function(){" +
+                "if(!window.__fossOverviewReady)return 'WAIT';" +
+                "if(document.readyState!=='complete'&&" + pollCount + "<6)return 'WAIT';" +
+                "var imgs=document.querySelectorAll('article img, main img, [class*=\"teaser\"] img');" +
+                "var pending=0;" +
+                "for(var i=0;i<imgs.length&&i<8;i++){" +
+                "  var s=imgs[i].currentSrc||imgs[i].src||'';" +
+                "  if(s.indexOf('http')===0&&!imgs[i].complete)pending++;" +
+                "}" +
+                "if(pending>0&&" + pollCount + "<6)return 'WAIT';" +
+                "return 'READY';" +
+                "})();";
 
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+        webView.evaluateJavascript(checkJs, state -> {
+            if ("\"WAIT\"".equals(state) && pollCount < 6) {
+                webView.postDelayed(() -> waitForOverviewAndExtract(webView, currentUrl, attempt, isFallback, wasJsEnabled, pollCount + 1), 300);
+                return;
+            }
+            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+            webView.evaluateJavascript(cachedSharedJs + "\n" + cachedOverviewJs, value -> {
+                if (!wasJsEnabled) {
+                    webView.getSettings().setJavaScriptEnabled(false);
+                }
+                try {
+                    if ("\"ALREADY_READER\"".equals(value)) {
+                        restoreWebViewVisibility(webView);
+                        return;
+                    }
+                    if (value == null || value.equals("null") || value.length() < 20) {
+                        if (isFallback) {
+                            handleReaderFailureOrReload(webView, currentUrl);
+                            return;
+                        }
+                        if (attempt < 1) {
+                            webView.postDelayed(() -> enableOverviewModeInternal(webView, currentUrl, attempt + 1, false), 500);
+                            return;
+                        }
+                        renderReaderErrorPage(webView, currentUrl);
+                        return;
+                    }
+                    String jsonStr = new JSONArray("[" + value + "]").getString(0);
+                    JSONObject rootObj = new JSONObject(jsonStr);
+                    JSONArray arr = rootObj.getJSONArray("items");
+                    String siteName = rootObj.optString("siteName", "");
+                    String pageHeading = rootObj.optString("pageHeading", "");
+                    String siteDesc = rootObj.optString("siteDesc", "");
+                    String pageLang = rootObj.optString("lang", "");
+
+                    if (attempt == 0 && (currentUrl.contains("postillon") || currentUrl.contains("blogspot"))) {
+                        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+                        String feedJs = "(function(){" +
+                                "window.__fossFeedMap='PENDING';" +
+                                "fetch('/feeds/posts/summary?alt=json&max-results=40')" +
+                                ".then(function(r){return r.ok?r.json():null;})" +
+                                ".then(function(d){var map={};if(d&&d.feed&&d.feed.entry){" +
+                                "d.feed.entry.forEach(function(e){var u='';(e.link||[]).forEach(function(l){if(l.rel==='alternate')u=l.href;});" +
+                                "var th=e.media$thumbnail?e.media$thumbnail.url:'';" +
+                                "if(u&&th)map[u.replace(/^https?:/,'')]=th.replace(/\\/(s|w)\\d+[^/]*\\//g,'/s800/').replace(/=(s|w)\\d+[^&?]*/g,'=s800');});}" +
+                                "window.__fossFeedMap=JSON.stringify(map);})" +
+                                ".catch(function(){window.__fossFeedMap='{}';});})();";
+                        webView.evaluateJavascript(feedJs, unused -> webView.postDelayed(() -> {
+                            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+                            webView.evaluateJavascript("window.__fossFeedMap || '{}'", mapVal -> {
+                                if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(false);
+                                try {
+                                    if (!"\"PENDING\"".equals(mapVal)) {
+                                        String mapStr = new JSONArray("[" + mapVal + "]").getString(0);
+                                        JSONObject mapObj = new JSONObject(mapStr);
+                                        for (int i = 0; i < arr.length(); i++) {
+                                            JSONObject it = arr.getJSONObject(i);
+                                            String key = it.optString("url", "").replaceFirst("^https?:", "");
+                                            if (mapObj.has(key)) it.put("img", mapObj.getString(key));
+                                        }
+                                    }
+                                } catch (Exception ignored) {}
+                                renderOverviewCards(webView, currentUrl, arr, siteName, pageHeading, siteDesc, pageLang);
+                            });
+                        }, 450));
+                        return;
+                    }
+                    renderOverviewCards(webView, currentUrl, arr, siteName, pageHeading, siteDesc, pageLang);
+                } catch (Exception e) {
+                    if (isFallback) handleReaderFailureOrReload(webView, currentUrl);
+                    else renderReaderErrorPage(webView, currentUrl);
+                }
+            });
+        });
+    }
+
+
+    private static void renderOverviewCards(final NinjaWebView webView, final String currentUrl, final JSONArray arr, final String rawSiteName, final String pageHeading, final String rawSiteDesc, final String pageLang) {
+        try {
             StringBuilder sb = new StringBuilder();
+            String domain = getCleanDomain(currentUrl);
+            String siteTitle = !rawSiteName.trim().isEmpty() ? rawSiteName.trim() : domain;
+
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject item = arr.getJSONObject(i);
-                String t = Html.escapeHtml(item.optString("title", ""));
-                String u = Html.escapeHtml(item.optString("url", ""));
-                String d = Html.escapeHtml(item.optString("desc", ""));
-                String k = Html.escapeHtml(item.optString("kicker", ""));
+                String title = Html.escapeHtml(item.optString("title", ""));
+                String url = Html.escapeHtml(item.optString("url", ""));
+                String desc = Html.escapeHtml(item.optString("desc", ""));
+                String kicker = Html.escapeHtml(item.optString("kicker", ""));
                 String img = Html.escapeHtml(item.optString("img", ""));
 
-                sb.append("<a href=\"").append(u).append("\" style=\"display: block; text-decoration: none; color: inherit; margin: 1.2em 0;\">")
-                        .append("<figure style=\"margin: 0; padding: 0; border-radius: 8px;\">");
+                sb.append("<article class=\"overview-card\">");
                 if (!img.isEmpty()) {
-                    sb.append("<img referrerpolicy=\"no-referrer\" onerror=\"this.remove()\" src=\"").append(img)
-                            .append("\" style=\"margin: 0; border: none; border-radius: 0; width: 100%; max-height: 220px; object-fit: cover;\">");
+                    sb.append("<div style=\"background: var(--surface); text-align: center;\">")
+                            .append("<img class=\"overview-card-img\" alt=\"\" onerror=\"this.parentElement.remove()\" src=\"").append(img).append("\"></div>");
                 }
-                sb.append("<div style=\"padding: 15px 17px;\">");
-                if (!k.isEmpty()) {
-                    sb.append("<div style=\"font-size: 0.72em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 5px;\">")
-                            .append(k).append("</div>");
+                sb.append("<div style=\"padding: 16px;\">");
+                if (!kicker.isEmpty()) {
+                    sb.append("<div style=\"font-size: 0.72em; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;\">")
+                            .append(kicker).append("</div>");
                 }
-                sb.append("<h2 style=\"margin: 0 0 8px 0; font-size: 1.15em; line-height: 1.32; color: var(--text);\">").append(t).append("</h2>");
-                if (!d.isEmpty()) {
-                    sb.append("<p style=\"margin: 0; font-size: 0.92em; line-height: 1.52; color: var(--muted);\">").append(d).append("</p>");
+                sb.append("<h2 style=\"font-size: 1.08em; font-weight: 700; line-height: 1.32; color: var(--text); margin: 0 0 ")
+                        .append(desc.isEmpty() ? "0" : "8px").append(" 0;\">")
+                        .append("<a href=\"").append(url).append("\" target=\"_blank\" rel=\"noopener\" class=\"overview-card-link\">")
+                        .append(title).append("</a></h2>");
+                if (!desc.isEmpty()) {
+                    sb.append("<div class=\"overview-card-desc\" style=\"font-size: 0.88em; line-height: 1.45; color: var(--muted);\">").append(desc).append("</div>");
                 }
-                sb.append("</div></figure></a>");
+                sb.append("</div></article>");
             }
 
-            String articlesLabel = Html.escapeHtml(webView.getContext().getString(R.string.setting_reader_article));
-            String pageTitle = Html.escapeHtml(webView.getTitle() != null ? webView.getTitle() : host);
-            String finalHtml = buildReaderHtml(webView, pageTitle, host, arr.length(), sb.toString(), currentUrl)
-                    .replaceFirst("<span class=\"meta-time\">.*?</span>",
-                            "<span class=\"meta-time\">" + arr.length() + " " + articlesLabel + "</span>");
+            String heading = extractCategoryHeading(!pageHeading.isEmpty() ? pageHeading : webView.getTitle(), siteTitle, domain, currentUrl);
+            String cleanDesc = rawSiteDesc != null ? rawSiteDesc.replaceAll("\\s+", " ").trim() : "";
+            if (cleanDesc.equalsIgnoreCase(siteTitle) || cleanDesc.equalsIgnoreCase(domain) || cleanDesc.equalsIgnoreCase(heading)) cleanDesc = "";
+            String line2Overview = (!heading.isEmpty() && !cleanDesc.isEmpty()) ? heading + " • " + cleanDesc : (!heading.isEmpty() ? heading : cleanDesc);
 
-            writeHtmlToWebView(webView, finalHtml, wasJsEnabled);
+            String articleIconSvg = "<svg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\">" +
+                    "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path><polyline points=\"14 2 14 8 20 8\"></polyline>" +
+                    "<line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"></line><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"></line></svg>";
+
+            List<String> metaItems = new ArrayList<>();
+            metaItems.add("<span class=\"meta-item\">" + articleIconSvg + arr.length() + "</span>");
+            String finalHtml = buildReaderHtml(webView, "", Html.escapeHtml(siteTitle), Html.escapeHtml(line2Overview), metaItems, sb.toString(), currentUrl, false, false, pageLang);
+            writeHtmlToWebView(webView, currentUrl, finalHtml);
         } catch (Exception e) {
-            renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
+            renderReaderErrorPage(webView, currentUrl);
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private static void renderReaderErrorPage(final NinjaWebView webView, final String currentUrl, final boolean wasJsEnabled) {
+    private static void renderReaderErrorPage(final NinjaWebView webView, final String currentUrl) {
         if (webView == null) return;
-        String host = "";
-        try {
-            String parsedHost = Uri.parse(currentUrl).getHost();
-            if (parsedHost != null) host = Html.escapeHtml(parsedHost.replaceFirst("^www\\.", ""));
-        } catch (Exception ignored) {}
+        String domain = getCleanDomain(currentUrl);
 
-        String pageTitle = Html.escapeHtml(webView.getTitle() != null && !webView.getTitle().isEmpty() ? webView.getTitle() : host);
+        String rawTitle = webView.getTitle();
+        String pageTitle = (rawTitle != null && !rawTitle.trim().isEmpty() && !rawTitle.startsWith("http")) ? rawTitle.trim() : "";
         String errorText = Html.escapeHtml(webView.getContext().getString(R.string.setting_reader_error));
         String contentHtml = "<p style=\"color: var(--muted);\">" + errorText + "</p>";
 
-        String finalHtml = buildReaderHtml(webView, pageTitle, host, 0, contentHtml, currentUrl)
-                .replaceFirst("<span class=\"meta-dot\">&middot;</span>\\s*<span class=\"meta-time\">.*?</span>", "")
-                .replaceFirst("<span class=\"meta-time\">.*?</span>", "");
-
-        writeHtmlToWebView(webView, finalHtml, wasJsEnabled);
+        String finalHtml = buildReaderHtml(webView, Html.escapeHtml(pageTitle), Html.escapeHtml(domain), "", new ArrayList<>(), contentHtml, currentUrl, false, false, "");
+        writeHtmlToWebView(webView, currentUrl, finalHtml);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private static void writeHtmlToWebView(final NinjaWebView webView, final String finalHtml, final boolean wasJsEnabled) {
+    private static void writeHtmlToWebView(final NinjaWebView webView, final String currentUrl, final String finalHtml) {
+        final boolean wasJsEnabled = webView.getSettings().getJavaScriptEnabled();
         webView.setReaderMode();
+        webView.getSettings().setLoadsImagesAutomatically(true);
+        webView.getSettings().setBlockNetworkImage(false);
         String escapedHtml = JSONObject.quote(finalHtml);
         String replaceJs = "(function() {" +
-                "  document.open();" +
-                "  document.write(" + escapedHtml + ");" +
-                "  document.close();" +
-                "  window.scrollTo(0, 0);" +
-                "  return 'OK';" +
+                "  try {" +
+                "    if (document.contentType && document.contentType.indexOf('html') === -1) return 'ERR';" +
+                "    var doc = new DOMParser().parseFromString(" + escapedHtml + ", 'text/html');" +
+                "    document.documentElement.setAttribute('data-foss-reader', '1');" +
+                "    if (doc.head) document.head.innerHTML = doc.head.innerHTML;" +
+                "    if (doc.body) document.body.innerHTML = doc.body.innerHTML;" +
+                "    doc.querySelectorAll('script').forEach(function(oldSc) {" +
+                "      var sc = document.createElement('script');" +
+                "      sc.textContent = oldSc.textContent;" +
+                "      document.body.appendChild(sc);" +
+                "    });" +
+                "    window.scrollTo(0, 0);" +
+                "    return 'OK';" +
+                "  } catch (e) { return 'ERR'; }" +
                 "})();";
 
-        if (!wasJsEnabled) {
-            webView.getSettings().setJavaScriptEnabled(true);
-        }
+        webView.getSettings().setJavaScriptEnabled(true);
         webView.evaluateJavascript(replaceJs, v -> {
-            if (!wasJsEnabled) {
-                webView.getSettings().setJavaScriptEnabled(false);
+            if (!"\"OK\"".equals(v)) {
+                webView.loadDataWithBaseURL(currentUrl, finalHtml, "text/html", "UTF-8", null);
             }
             webView.applyCustomSelectionStyle();
             webView.postDelayed(() -> restoreWebViewVisibility(webView), 280);
@@ -322,137 +399,190 @@ public class ReaderUtils {
 
     @SuppressLint("SetJavaScriptEnabled")
     public static void enableReaderMode(final NinjaWebView webView, final String currentUrl) {
-        if (webView == null || currentUrl == null || !currentUrl.startsWith("http")) {
+        if (webView == null || currentUrl == null || !currentUrl.startsWith("http") || currentUrl.contains("no_reader=1")) {
             restoreWebViewVisibility(webView);
             return;
         }
-
-        if (currentUrl.contains("no_reader=1")) {
-            restoreWebViewVisibility(webView);
-            return;
-        }
-
         String path = Uri.parse(currentUrl).getPath();
+        if (path != null && path.toLowerCase(Locale.ROOT).matches(".*\\.(jpe?g|png|gif|webp|svg|bmp|ico|avif|pdf|mp4|webm|mp3|ogg|wav|m4a|zip|apk|json|xml|txt|csv)$")) {
+            restoreWebViewVisibility(webView);
+            return;
+        }
         if (path == null || path.isEmpty() || path.equals("/")) {
             enableOverviewMode(webView, currentUrl);
             return;
         }
 
         final boolean wasJsEnabled = webView.getSettings().getJavaScriptEnabled();
-
-        if (cachedReadabilityJs == null) {
+        if (cachedReadabilityJs == null || cachedExtractorJs == null || cachedSharedJs == null) {
             try {
-                cachedReadabilityJs = loadReadabilityJs(webView.getContext());
+                if (cachedSharedJs == null) cachedSharedJs = loadAssetJs(webView.getContext(), "reader_shared.js");
+                if (cachedReadabilityJs == null) cachedReadabilityJs = loadAssetJs(webView.getContext(), "Readability.js");
+                if (cachedExtractorJs == null) cachedExtractorJs = loadAssetJs(webView.getContext(), "reader_extractor.js");
             } catch (Exception e) {
-                renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
+                renderReaderErrorPage(webView, currentUrl);
                 return;
             }
         }
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
 
-        if (!wasJsEnabled) {
-            webView.getSettings().setJavaScriptEnabled(true);
-        }
+        String wrapperJs = cachedSharedJs + "\n" + cachedReadabilityJs + "\n" + cachedExtractorJs;
 
-        String wrapperJs = buildExtractorJs(cachedReadabilityJs);
+        String wakeJs = "(function(){" +
+                "if(document.documentElement.hasAttribute('data-foss-reader'))return 'SKIP';" +
+                "window.__fossWakeDone=false;" +
+                "var h=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);" +
+                "window.scrollTo(0,Math.floor(h*0.5));" +
+                "setTimeout(function(){window.scrollTo(0,0);window.__fossWakeDone=true;},50);" +
+                "return 'OK';})();";
 
-        webView.evaluateJavascript(wrapperJs, value -> {
-            if (!wasJsEnabled) {
-                webView.getSettings().setJavaScriptEnabled(false);
+        webView.evaluateJavascript(wakeJs, wakeRes -> {
+            if ("\"SKIP\"".equals(wakeRes)) {
+                restoreWebViewVisibility(webView);
+                return;
             }
-            try {
-                if ("\"ALREADY_READER\"".equals(value)) {
-                    restoreWebViewVisibility(webView);
-                    return;
-                }
-                if (value == null || value.equals("null") || value.length() < 20) {
-                    renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
-                    return;
-                }
-
-                String jsonStr = new JSONArray("[" + value + "]").getString(0);
-                JSONObject obj = new JSONObject(jsonStr);
-                String title = obj.optString("title", "");
-                String contentHtml = obj.optString("content", "");
-                String plainText = obj.optString("text", "");
-
-                if (plainText.trim().length() < 200) {
-                    renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
-                    return;
-                }
-
-                contentHtml = contentHtml.replaceAll("(?is)<img\\b[^>]*(?:avatar|autor|author|profil|logo|icon|spacer|pixel|mail|envelope|clock|badge|emoji)[^>]*>", "");
-
-                String host = "";
-                try {
-                    String parsedHost = Uri.parse(currentUrl).getHost();
-                    if (parsedHost != null) {
-                        host = Html.escapeHtml(parsedHost.replaceFirst("^www\\.", ""));
-                    }
-                } catch (Exception ignored) {}
-
-                int words = plainText.trim().split("\\s+").length;
-                int readTime = Math.max(1, Math.round(words / 200f));
-
-                Uri parsedUri = Uri.parse(currentUrl);
-                String scheme = parsedUri.getScheme() != null ? parsedUri.getScheme() : "https";
-                String authority = parsedUri.getAuthority() != null ? parsedUri.getAuthority() : "";
-
-                if (!authority.isEmpty()) {
-                    String overviewUrl = Html.escapeHtml(scheme + "://" + authority + "/");
-                    String displayHost = Html.escapeHtml(authority.replaceFirst("^www\\.", ""));
-
-                    String bottomIconHtml = (webView.getFavicon() != null && !webView.getFavicon().isRecycled())
-                            ? buildFaviconOrGlobeHtml(webView.getFavicon())
-                            : "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" +
-                              "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"></rect>" +
-                              "<rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"></rect>" +
-                              "<rect x=\"14\" y=\"14\" width=\"7\" height=\"7\"></rect>" +
-                              "<rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"></rect>" +
-                              "</svg>";
-
-                    String overviewBtn = "<div style=\"margin-top: 36px; padding-top: 24px; border-top: 1.5px solid var(--border); text-align: center;\">" +
-                            "<a href=\"" + overviewUrl + "\" style=\"display: inline-flex; align-items: center; gap: 8px; " +
-                            "background: var(--surface); color: var(--text); text-decoration: none; " +
-                            "padding: 9px 16px; border-radius: 8px; font-size: 0.88em; font-weight: 600;\">" +
-                            bottomIconHtml +
-                            "<span>" + displayHost + "</span></a></div>";
-
-                    contentHtml = contentHtml + overviewBtn;
-                }
-
-                String finalHtml = buildReaderHtml(webView, Html.escapeHtml(title), host, readTime, contentHtml, currentUrl);
-                writeHtmlToWebView(webView, finalHtml, wasJsEnabled);
-            } catch (Exception e) {
-                renderReaderErrorPage(webView, currentUrl, wasJsEnabled);
-            }
+            waitForPageReadyAndExtract(webView, currentUrl, wrapperJs, wasJsEnabled, 0);
         });
     }
 
-    public static void hideWebViewForReader(NinjaWebView webView, String url) {
-        if (webView == null || url == null || !url.startsWith("http") || url.contains("no_reader=1")) {
-            return;
+    @SuppressLint("SetJavaScriptEnabled")
+    private static void waitForPageReadyAndExtract(final NinjaWebView webView, final String currentUrl, final String wrapperJs, final boolean wasJsEnabled, final int pollCount) {
+        if (webView == null) return;
+        String readyCheckJs = "(function(){" +
+                "if(!window.__fossWakeDone)return 'WAIT';" +
+                "var bodyLen=(document.body&&document.body.innerText)?document.body.innerText.trim().length:0;" +
+                "if((document.readyState==='loading'||bodyLen<300)&&" + pollCount + "<6)return 'WAIT';" +
+                "return 'READY';" +
+                "})();";
+
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+        webView.evaluateJavascript(readyCheckJs, state -> {
+            if ("\"WAIT\"".equals(state) && pollCount < 6) {
+                webView.postDelayed(() -> waitForPageReadyAndExtract(webView, currentUrl, wrapperJs, wasJsEnabled, pollCount + 1), 150);
+                return;
+            }
+            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+            webView.evaluateJavascript(wrapperJs, value -> {
+                if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(false);
+                try {
+                    if ("\"ALREADY_READER\"".equals(value)) {
+                        restoreWebViewVisibility(webView);
+                        return;
+                    }
+                    if ("\"TRY_OVERVIEW\"".equals(value) || value == null || value.equals("null") || value.length() < 20) {
+                        enableOverviewModeInternal(webView, currentUrl, 0, true);
+                        return;
+                    }
+                    String jsonStr = new JSONArray("[" + value + "]").getString(0);
+                    JSONObject obj = new JSONObject(jsonStr);
+                    String rawTitle = obj.optString("title", "");
+                    String contentHtml = obj.optString("content", "");
+                    String plainText = obj.optString("text", "");
+                    String rawDate = obj.optString("date", "");
+                    String rawModifiedDate = obj.optString("modifiedDate", "");
+                    String rawSiteName = obj.optString("siteName", "");
+                    String subTeaser = obj.optString("subTeaser", "");
+                    String rawByline = obj.optString("byline", "");
+                    String pageLang = obj.optString("lang", "");
+                    boolean hasEmbeds = obj.optBoolean("hasEmbeds", false);
+                    boolean hasPaywall = obj.optBoolean("hasPaywall", false);
+
+                    if (plainText.trim().length() < 200) {
+                        enableOverviewModeInternal(webView, currentUrl, 0, true);
+                        return;
+                    }
+                    String domain = getCleanDomain(currentUrl);
+                    String siteTitle = !rawSiteName.trim().isEmpty() ? rawSiteName.trim() : domain;
+                    int words = plainText.trim().split("\\s+").length;
+
+                    String cleanSubTeaser = subTeaser.replaceAll("\\s+", " ").trim();
+                    if (cleanSubTeaser.length() < 8 || cleanSubTeaser.equalsIgnoreCase(siteTitle)
+                            || cleanSubTeaser.equalsIgnoreCase(domain) || cleanSubTeaser.length() > plainText.trim().length() * 0.6) {
+                        cleanSubTeaser = "";
+                    }
+
+                    String title = deduplicateTitle(rawTitle, cleanSubTeaser);
+                    String wordsSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"></path><polyline points=\"14 2 14 8 20 8\"></polyline><line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"></line><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"></line></svg>";
+                    String calendarSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"></rect><line x1=\"16\" y1=\"2\" x2=\"16\" y2=\"6\"></line><line x1=\"8\" y1=\"2\" x2=\"8\" y2=\"6\"></line><line x1=\"3\" y1=\"10\" x2=\"21\" y2=\"10\"></line></svg>";
+                    String updatedSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\"><polyline points=\"23 4 23 10 17 10\"></polyline><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"></path></svg>";
+                    String authorSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\"><path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"></path><circle cx=\"12\" cy=\"7\" r=\"4\"></circle></svg>";
+
+                    String srWords = Html.escapeHtml(webView.getContext().getString(R.string.reader_meta_words));
+                    String srPublished = Html.escapeHtml(webView.getContext().getString(R.string.reader_meta_published));
+                    String srUpdated = Html.escapeHtml(webView.getContext().getString(R.string.reader_meta_updated));
+                    String srAuthor = Html.escapeHtml(webView.getContext().getString(R.string.reader_meta_author));
+
+                    List<String> metaItems = new ArrayList<>();
+                    metaItems.add("<span class=\"meta-item\">" + wordsSvg + "<span class=\"sr-only\">" + srWords + " </span>" + words + "</span>");
+
+
+                    String formattedDate = formatArticleDate(rawDate);
+                    if (!formattedDate.isEmpty()) {
+                        metaItems.add("<span class=\"meta-item\">" + calendarSvg + "<span class=\"sr-only\">" + srPublished + " </span>" + Html.escapeHtml(formattedDate) + "</span>");
+                    }
+                    String formattedModifiedDate = formatArticleDate(rawModifiedDate);
+                    if (!formattedModifiedDate.isEmpty() && !formattedModifiedDate.equals(formattedDate)) {
+                        metaItems.add("<span class=\"meta-item\">" + updatedSvg + "<span class=\"sr-only\">" + srUpdated + " </span>" + Html.escapeHtml(formattedModifiedDate) + "</span>");
+                    }
+                    String cleanAuthor = rawByline.replaceAll("\\s+", " ").trim().replaceFirst("(?i)^(von|by|autor|author)\\s*:?\\s+", "");
+                    if (cleanAuthor.length() >= 3 && cleanAuthor.length() <= 60 && !cleanAuthor.equalsIgnoreCase(siteTitle)
+                            && !cleanAuthor.equalsIgnoreCase(domain) && !cleanAuthor.toLowerCase(Locale.ROOT).contains("redaktion")) {
+                        metaItems.add("<span class=\"meta-item\">" + authorSvg + "<span class=\"sr-only\">" + srAuthor + " </span>" + Html.escapeHtml(cleanAuthor) + "</span>");
+                    }
+
+                    Uri parsedUri = Uri.parse(currentUrl);
+                    String scheme = parsedUri.getScheme() != null ? parsedUri.getScheme() : "https";
+                    String authority = parsedUri.getAuthority() != null ? parsedUri.getAuthority() : "";
+                    if (!authority.isEmpty()) {
+                        String overviewUrl = Html.escapeHtml(scheme + "://" + authority + "/");
+                        String displayHost = Html.escapeHtml(!siteTitle.isEmpty() ? siteTitle : authority.replaceFirst("^www\\.", ""));
+                        String bottomIconHtml = buildFooterIconHtml(webView.getFavicon());
+                        contentHtml += "<div style=\"margin-top: 24px; text-align: center;\">" +
+                                "<a href=\"" + overviewUrl + "\" style=\"display: inline-flex; align-items: center; gap: 8px; background: var(--surface); color: var(--text); text-decoration: none; padding: 8px 16px; border-radius: 8px; font-size: 0.88em; font-weight: 600;\">" +
+                                bottomIconHtml + "<span style=\"white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;\">" + displayHost + "</span></a></div>";
+                    }
+                    contentHtml = contentHtml.replaceAll("(?i)(<h[1-6]\\b[^>]*>(?:\\s*<[^>]+>)*)[\\s:|\\-–—•»›]+", "$1");
+                    contentHtml = contentHtml.replaceAll("(?i)<img\\b(?![^>]*\\bonerror=)", "<img referrerpolicy=\"no-referrer\" onerror=\"window.__rImgErr(this)\"");
+                    String zoomAria = Html.escapeHtml(webView.getContext().getString(R.string.reader_original_site));
+                    contentHtml = contentHtml.replace("aria-label=\"Bild vergrößern\"", "aria-label=\"" + zoomAria + "\" title=\"" + zoomAria + "\"");
+                    String finalHtml = buildReaderHtml(webView, Html.escapeHtml(title), Html.escapeHtml(siteTitle), Html.escapeHtml(cleanSubTeaser), metaItems, contentHtml, currentUrl, hasEmbeds, hasPaywall, pageLang);
+                    writeHtmlToWebView(webView, currentUrl, finalHtml);
+                } catch (Exception e) {
+                    enableOverviewModeInternal(webView, currentUrl, 0, true);
+                }
+            });
+        });
+    }
+
+    private static void handleReaderFailureOrReload(final NinjaWebView webView, final String currentUrl) {
+        if (webView == null) return;
+        Object lastReloaded = webView.getTag(READER_RELOADED_URL_TAG_KEY);
+        if (!currentUrl.equals(lastReloaded)) {
+            webView.setTag(READER_RELOADED_URL_TAG_KEY, currentUrl);
+            webView.reload();
+        } else {
+            renderReaderErrorPage(webView, currentUrl);
         }
+    }
+
+    public static void hideWebViewForReader(NinjaWebView webView, String url) {
+        if (webView == null || url == null || !url.startsWith("http") || url.contains("no_reader=1")) return;
         HelperUtils.AppColors.init(webView.getContext());
         webView.setBackgroundColor(HelperUtils.AppColors.colorSurface);
-        if (webView.getParent() instanceof View parent) {
-            parent.setBackgroundColor(HelperUtils.AppColors.colorSurface);
-        }
+        if (webView.getParent() instanceof View parent) parent.setBackgroundColor(HelperUtils.AppColors.colorSurface);
         webView.setVisibility(View.INVISIBLE);
         webView.setAlpha(0f);
 
         Object oldTask = webView.getTag(READER_HIDE_TAG_KEY);
-        if (oldTask instanceof Runnable r) {
-            webView.removeCallbacks(r);
-        }
+        if (oldTask instanceof Runnable r) webView.removeCallbacks(r);
 
         Runnable fallbackTask = () -> {
-            if (webView.getVisibility() != View.VISIBLE || webView.getAlpha() < 1f) {
-                restoreWebViewVisibility(webView);
-            }
+            if (webView.getVisibility() != View.VISIBLE || webView.getAlpha() < 1f) restoreWebViewVisibility(webView);
         };
         webView.setTag(READER_HIDE_TAG_KEY, fallbackTask);
         webView.postDelayed(fallbackTask, 10000);
     }
+
 
     private static void restoreWebViewVisibility(NinjaWebView webView) {
         if (webView == null) return;
@@ -465,289 +595,8 @@ public class ReaderUtils {
         webView.setAlpha(1f);
     }
 
-    private static String buildExtractorJs(String readabilityCode) {
-        return readabilityCode + "\n" +
-                "(function() {" +
-                "  try {" +
-                "    if (document.documentElement.hasAttribute('data-foss-reader')) return 'ALREADY_READER';" +
-                "    function toAbsUrl(u) {" +
-                "      if (!u || u.startsWith('data:') || u.startsWith('blob:')) return '';" +
-                "      try { return new URL(u.trim(), window.location.href).href; } catch(e) { return u; }" +
-                "    }" +
-                "    function normalizeImgKey(url) {" +
-                "      var clean = url.split('?')[0].split('#')[0];" +
-                "      clean = clean.replace(/_w\\d+[_-]r[\\d.]+.*(\\.[a-z0-9]+)$/i, '$1');" +
-                "      clean = clean.replace(/[-_]\\d{2,4}x\\d{2,4}(\\.[a-z0-9]+)$/i, '$1');" +
-                "      return clean;" +
-                "    }" +
-                "    function getImgWidthHint(url) {" +
-                "      var m = url.match(/[_-]w(\\d+)/i) || url.match(/(\\d{3,4})x\\d{3,4}/);" +
-                "      return m ? parseInt(m[1], 10) : 0;" +
-                "    }" +
-                "    function getBestFromSrcset(srcset) {" +
-                "      if (!srcset) return '';" +
-                "      var bestUrl = '';" +
-                "      var maxW = -1;" +
-                "      srcset.split(',').forEach(function(item) {" +
-                "        var parts = item.trim().split(/\\s+/);" +
-                "        var url = parts[0];" +
-                "        if (!url || url.startsWith('data:')) return;" +
-                "        var w = 0;" +
-                "        if (parts[1] && parts[1].endsWith('w')) {" +
-                "          w = parseInt(parts[1], 10) || 0;" +
-                "        } else if (parts[1] && parts[1].endsWith('x')) {" +
-                "          w = (parseFloat(parts[1]) || 1) * 1000;" +
-                "        }" +
-                "        if (w >= maxW) { maxW = w; bestUrl = url; }" +
-                "      });" +
-                "      return toAbsUrl(bestUrl);" +
-                "    }" +
-                "    document.querySelectorAll('img').forEach(function(im) {" +
-                "      var live = im.currentSrc || im.src || '';" +
-                "      if (live.startsWith('http')) {" +
-                "        im.setAttribute('data-live-src', live);" +
-                "        if (im.complete && im.naturalWidth > 10) {" +
-                "          im.setAttribute('data-loaded-src', live);" +
-                "        }" +
-                "      }" +
-                "      var rect = im.getBoundingClientRect();" +
-                "      var isMath = im.className && im.className.indexOf('mwe-math') !== -1;" +
-                "      if (!isMath) {" +
-                "        var style = window.getComputedStyle(im);" +
-                "        var isRound = style && (style.borderRadius === '50%' || parseFloat(style.borderRadius) >= Math.min(rect.width, rect.height) * 0.45);" +
-                "        var inAuthorBox = im.closest('[class*=\"author\"], [class*=\"autor\"], [class*=\"writer\"], [class*=\"journalist\"], [class*=\"byline\"], [class*=\"avatar\"], [class*=\"profile\"], [rel=\"author\"], [itemprop=\"author\"]');" +
-                "        if (inAuthorBox || (isRound && rect.width > 0 && rect.width < 160) || (rect.width > 0 && rect.height > 0 && rect.width < 110 && rect.height < 110)) {" +
-                "          im.setAttribute('data-is-icon', '1');" +
-                "        }" +
-                "      }" +
-                "    });" +
-                "    document.querySelectorAll('svg').forEach(function(sv) {" +
-                "      var rect = sv.getBoundingClientRect();" +
-                "      if ((rect.width > 0 && rect.width < 80) || (rect.height > 0 && rect.height < 80) || sv.getAttribute('aria-hidden') === 'true') {" +
-                "        sv.setAttribute('data-is-icon', '1');" +
-                "      }" +
-                "    });" +
-                "    var heroImgUrl = '';" +
-                "    var ogImg = document.querySelector('meta[property=\"og:image\"], meta[property=\"og:image:secure_url\"], meta[name=\"twitter:image\"]');" +
-                "    if (ogImg && ogImg.content) {" +
-                "      heroImgUrl = toAbsUrl(ogImg.content);" +
-                "    }" +
-                "    var docClone = document.implementation.createHTMLDocument(document.title);" +
-                "    docClone.body.innerHTML = document.body.innerHTML;" +
-                "    docClone.querySelectorAll('[data-is-icon=\"1\"], svg').forEach(function(el) {" +
-                "      if (el.tagName && el.tagName.toLowerCase() === 'svg') {" +
-                "        var vb = (el.getAttribute('viewBox') || '').split(/[\\s,]+/);" +
-                "        var vbW = vb.length === 4 ? parseFloat(vb[2]) : 0;" +
-                "        var vbH = vb.length === 4 ? parseFloat(vb[3]) : 0;" +
-                "        var w = parseFloat(el.getAttribute('width') || '0');" +
-                "        var h = parseFloat(el.getAttribute('height') || '0');" +
-                "        if (el.getAttribute('data-is-icon') === '1' || (w > 0 && w < 80) || (h > 0 && h < 80) || (vbW > 0 && vbW <= 64 && vbH <= 64) || el.closest('a, button, span, p, time, .meta, [class*=\"icon\"], [class*=\"meta\"], [class*=\"time\"], [class*=\"read\"]')) {" +
-                "          el.remove();" +
-                "          return;" +
-                "        }" +
-                "      } else {" +
-                "        el.remove();" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('script, style, iframe, noscript').forEach(function(el) {" +
-                "      if (el.tagName === 'NOSCRIPT') {" +
-                "        var tmp = document.createElement('div');" +
-                "        tmp.innerHTML = el.textContent || el.innerHTML;" +
-                "        var nsImg = tmp.querySelector('img');" +
-                "        if (nsImg) {" +
-                "          var prevImg = el.previousElementSibling;" +
-                "          if (prevImg && prevImg.tagName === 'IMG' && (!prevImg.getAttribute('src') || prevImg.getAttribute('src').startsWith('data:'))) {" +
-                "            prevImg.remove();" +
-                "          }" +
-                "          el.parentNode.replaceChild(nsImg, el);" +
-                "          return;" +
-                "        }" +
-                "      }" +
-                "      el.remove();" +
-                "    });" +
-                "    docClone.querySelectorAll('[hidden], .collapsible-block, [style*=\"display: none\"], [style*=\"display:none\"]').forEach(function(el) {" +
-                "      el.removeAttribute('hidden');" +
-                "      el.style.display = 'block';" +
-                "    });" +
-                "    docClone.querySelectorAll('details').forEach(function(d) { d.setAttribute('open', 'true'); });" +
-                "    docClone.querySelectorAll('[class*=\"quote\"], [class*=\"zitat\"], [class*=\"pullquote\"], [class*=\"citation\"]').forEach(function(el) {" +
-                "      if (el.tagName.toLowerCase() !== 'blockquote' && !el.closest('blockquote') && !el.querySelector('[class*=\"quote\"], [class*=\"zitat\"], [class*=\"pullquote\"], [class*=\"citation\"]')) {" +
-                "        var bq = document.createElement('blockquote');" +
-                "        bq.innerHTML = el.innerHTML;" +
-                "        bq.querySelectorAll('i, svg, [class*=\"icon\"], [aria-hidden=\"true\"]').forEach(function(ic) { ic.remove(); });" +
-                "        var cleanText = bq.textContent.replace(/[\\uE000-\\uF8FF\\s]/g, '');" +
-                "        if (cleanText.length > 0) { el.parentNode.replaceChild(bq, el); } else { el.remove(); }" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('blockquote').forEach(function(bq) {" +
-                "      var cleanText = bq.textContent.replace(/[\\uE000-\\uF8FF\\s]/g, '');" +
-                "      if (cleanText.length === 0) bq.remove();" +
-                "    });" +
-                "    docClone.querySelectorAll('blockquote + blockquote').forEach(function(secondBq) {" +
-                "      var prev = secondBq.previousElementSibling;" +
-                "      if (prev && prev.tagName.toLowerCase() === 'blockquote') {" +
-                "        var p = document.createElement('p');" +
-                "        p.style.fontStyle = 'normal'; p.style.fontSize = '0.88em'; p.style.marginTop = '8px';" +
-                "        p.innerHTML = secondBq.innerHTML;" +
-                "        prev.appendChild(p);" +
-                "        secondBq.remove();" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('[class*=\"infobox\"], [class*=\"info-box\"], [class*=\"factbox\"], [class*=\"hintergrund\"]').forEach(function(el) {" +
-                "      if (el.tagName.toLowerCase() !== 'aside' && !el.closest('aside') && el.closest('article, main')) {" +
-                "        var aside = document.createElement('aside');" +
-                "        aside.innerHTML = el.innerHTML;" +
-                "        if (aside.textContent.trim().length > 20) {" +
-                "          el.parentNode.replaceChild(aside, el);" +
-                "        }" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('nav, footer, aside, [role=\"navigation\"], [role=\"banner\"], [id*=\"comment\"], [class*=\"comment\"], [class*=\"social\"], [class*=\"share\"], [class*=\"byline\"], [class*=\"breadcrumb\"], .reflist, .references, .navbox, .catlinks, .mw-editsection, #toc, .toc').forEach(function(el) { if (!el.closest('article, main, .mw-parser-output')) el.remove(); });" +
-                "    docClone.querySelectorAll('section[class*=\"teaser\"], ul[class*=\"teaser\"], div[class*=\"teaser\"], [class*=\"teaser-list\"], [class*=\"teaserlist\"], [class*=\"related\"], [class*=\"more-topics\"], [class*=\"mehr-zum-thema\"], [class*=\"further\"], [class*=\"recommend\"], [data-area*=\"related\"], [data-area*=\"teaser\"]').forEach(function(el) {" +
-                "      if (el.querySelectorAll('a').length >= 2) el.remove();" +
-                "    });" +
-                "    docClone.querySelectorAll('h1, h2, h3, h4, h5, p, div, span, strong, header').forEach(function(h) {" +
-                "      var txt = (h.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase().replace(/:$/, '');" +
-                "      if (txt === 'mehr zum thema' || txt === 'zum thema' || txt === 'verwandte artikel' || txt === 'lesetipps' || txt === 'mehr aus dem ressort' || txt === 'weitere artikel' || txt === 'related articles' || txt === 'related' || txt === 'more on this' || txt === 'read more' || txt === 'recommended') {" +
-                "        var box = h.closest('section, aside, ul, ol, [class*=\"teaser\"], [class*=\"related\"], [class*=\"topic\"], [class*=\"box\"], [class*=\"block\"]');" +
-                "        if (box && box.tagName.toLowerCase() !== 'article' && box.tagName.toLowerCase() !== 'main' && box.querySelectorAll('p').length < 8) {" +
-                "          box.remove();" +
-                "          return;" +
-                "        }" +
-                "        var cur = h;" +
-                "        while (cur.parentElement && cur.parentElement.tagName.toLowerCase() !== 'article' && cur.parentElement.tagName.toLowerCase() !== 'main' && cur.parentElement.textContent.trim().toLowerCase().replace(/:$/, '') === txt) {" +
-                "          cur = cur.parentElement;" +
-                "        }" +
-                "        var sib = cur.nextElementSibling;" +
-                "        var removedCount = 0;" +
-                "        while (sib && removedCount < 6) {" +
-                "          var nextSib = sib.nextElementSibling;" +
-                "          var linkCount = sib.querySelectorAll('a').length;" +
-                "          var isTeaserTag = /^(article|ul|ol|li|section|aside)$/i.test(sib.tagName) || /teaser|related|article|card|item|link/i.test(sib.className || '');" +
-                "          if (isTeaserTag && linkCount >= 1) {" +
-                "            sib.remove();" +
-                "            removedCount++;" +
-                "            sib = nextSib;" +
-                "          } else {" +
-                "            break;" +
-                "          }" +
-                "        }" +
-                "        cur.remove();" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('picture').forEach(function(pic) {" +
-                "      var im = pic.querySelector('img') || docClone.createElement('img');" +
-                "      var best = toAbsUrl(im.getAttribute('data-loaded-src') || '');" +
-                "      if (!best) {" +
-                "        pic.querySelectorAll('source').forEach(function(s) {" +
-                "          var cand = getBestFromSrcset(s.getAttribute('data-srcset') || s.getAttribute('srcset') || '');" +
-                "          if (!cand) cand = toAbsUrl(s.getAttribute('data-src') || s.getAttribute('data-lazy') || s.getAttribute('src') || '');" +
-                "          if (cand && (!best || cand.indexOf('992') !== -1 || cand.indexOf('1280') !== -1 || cand.indexOf('1920') !== -1 || cand.indexOf('960') !== -1)) {" +
-                "            best = cand;" +
-                "          }" +
-                "        });" +
-                "      }" +
-                "      if (!best) best = toAbsUrl(im.getAttribute('data-live-src') || '');" +
-                "      if (best) im.setAttribute('src', best);" +
-                "      pic.parentNode.replaceChild(im, pic);" +
-                "    });" +
-                "    docClone.querySelectorAll('a[href] img').forEach(function(img) {" +
-                "      var parentA = img.closest('a');" +
-                "      if (parentA) {" +
-                "        var linkHref = toAbsUrl(parentA.getAttribute('href') || '');" +
-                "        if (/\\.(jpe?g|png|webp)(\\?|$)/i.test(linkHref) || linkHref.indexOf('googleusercontent.com') !== -1) {" +
-                "          if (!img.getAttribute('data-full-src')) {" +
-                "            img.setAttribute('data-full-src', linkHref);" +
-                "          }" +
-                "        }" +
-                "      }" +
-                "    });" +
-                "    docClone.querySelectorAll('img').forEach(function(img) {" +
-                "      var isMath = img.className && img.className.indexOf('mwe-math') !== -1;" +
-                "      if (!isMath) {" +
-                "        var w = parseInt(img.getAttribute('width') || '0', 10);" +
-                "        var h = parseInt(img.getAttribute('height') || '0', 10);" +
-                "        if ((w > 0 && w < 110) || (h > 0 && h < 110)) { img.remove(); return; }" +
-                "        if (img.closest('[class*=\"author\"], [class*=\"autor\"], [class*=\"writer\"], [class*=\"byline\"], [class*=\"avatar\"], [rel=\"author\"], [itemprop=\"author\"]')) { img.remove(); return; }" +
-                "        var metaStr = ((img.className || '') + ' ' + (img.id || '') + ' ' + (img.getAttribute('alt') || '')).toLowerCase();" +
-                "        if (/\\b(icon|logo|avatar|autor|author|profil|profile|portrait|headshot|badge|emoji|symbol|mail|envelope|clock|teaser-icon)\\b/.test(metaStr)) { img.remove(); return; }" +
-                "      }" +
-                "      var bestSrc = toAbsUrl(img.getAttribute('data-loaded-src') || '');" +
-                "      if (!bestSrc) {" +
-                "        bestSrc = getBestFromSrcset(img.getAttribute('data-srcset') || img.getAttribute('data-original-set') || img.getAttribute('srcset') || '');" +
-                "      }" +
-                "      if (!bestSrc) {" +
-                "        var lazyAttrs = ['data-full-src', 'data-src-orig', 'data-original', 'data-lazy-src', 'data-lazy', 'data-src', 'data-url', 'data-echo', 'data-image', 'data-src-desktop', 'data-src-mobile', 'data-highres', 'data-live-src'];" +
-                "        for (var i = 0; i < lazyAttrs.length; i++) {" +
-                "          var val = toAbsUrl(img.getAttribute(lazyAttrs[i]));" +
-                "          if (val) { bestSrc = val; break; }" +
-                "        }" +
-                "      }" +
-                "      if (!bestSrc) bestSrc = toAbsUrl(img.getAttribute('src') || '');" +
-                "      if (!bestSrc || bestSrc.indexOf('1x1') !== -1 || bestSrc.indexOf('spacer') !== -1 || bestSrc.indexOf('pixel') !== -1) { img.remove(); return; }" +
-                "      if (!isMath && /\\.svg(\\?|#|$)/i.test(bestSrc)) { img.remove(); return; }" +
-                "      if (!isMath && /\\/(avatar|author|autor|profil|profile|user|authors|autoren)\\//i.test(bestSrc)) { img.remove(); return; }" +
-                "      img.setAttribute('src', bestSrc);" +
-                "      if (isMath) {" +
-                "        img.setAttribute('data-inline', '1');" +
-                "      }" +
-                "      img.removeAttribute('width'); img.removeAttribute('height'); img.removeAttribute('style');" +
-                "      img.removeAttribute('srcset'); img.removeAttribute('data-srcset'); img.removeAttribute('loading');" +
-                "    });" +
-                "    var article = new Readability(docClone).parse();" +
-                "    if (!article) return 'null';" +
-                "    var cleanDiv = document.createElement('div');" +
-                "    cleanDiv.innerHTML = (article.content || '').replace(/[\\uE000-\\uF8FF]/g, '');" +
-                "    var seenImgs = {};" +
-                "    cleanDiv.querySelectorAll('img').forEach(function(img) {" +
-                "      var s = img.getAttribute('src') || '';" +
-                "      if (!s || s.startsWith('data:')) { img.remove(); return; }" +
-                "      var key = normalizeImgKey(s);" +
-                "      var wHint = getImgWidthHint(s);" +
-                "      if (seenImgs[key]) {" +
-                "        if (wHint > seenImgs[key].w) {" +
-                "          seenImgs[key].el.setAttribute('src', s);" +
-                "          seenImgs[key].w = wHint;" +
-                "        }" +
-                "        var fig = img.closest('figure');" +
-                "        img.remove();" +
-                "        if (fig && !fig.querySelector('img')) fig.remove();" +
-                "        return;" +
-                "      }" +
-                "      seenImgs[key] = { el: img, w: wHint };" +
-                "      img.setAttribute('referrerpolicy', 'no-referrer');" +
-                "      img.setAttribute('onerror', \"if(!this.dataset.retried && this.src.indexOf('?')!==-1){this.dataset.retried='1';this.src=this.src.split('?')[0];}else{this.classList.add('img-broken');}\");" +
-                "      if (img.getAttribute('data-inline') === '1') {" +
-                "        img.className = 'reader-inline-img';" +
-                "      } else {" +
-                "        img.className = 'reader-full-img';" +
-                "      }" +
-                "    });" +
-                "    cleanDiv.querySelectorAll('h1, h2, h3, h4, h5, p, ul, ol').forEach(function(block) {" +
-                "      if (block.querySelector('img, pre, code')) return;" +
-                "      var totalText = block.textContent.replace(/\\s+/g, ' ').trim();" +
-                "      if (totalText.length === 0) { block.remove(); return; }" +
-                "      var lower = totalText.toLowerCase().replace(/:$/, '');" +
-                "      if (lower === 'mehr zum thema' || lower === 'zum thema' || lower === 'verwandte artikel' || lower === 'lesetipps' || lower === 'weitere artikel' || lower === 'related articles' || lower === 'related' || lower === 'more on this' || lower === 'read more' || lower === 'recommended') {" +
-                "        block.remove(); return;" +
-                "      }" +
-                "      var linkText = '';" +
-                "      block.querySelectorAll('a').forEach(function(a) { linkText += a.textContent.replace(/\\s+/g, ' ').trim(); });" +
-                "      if (linkText.length > 0 && (linkText.length / totalText.length) > 0.85) { block.remove(); }" +
-                "    });" +
-                "    var finalContent = cleanDiv.innerHTML;" +
-                "    if (heroImgUrl && finalContent.indexOf('<img') === -1) {" +
-                "      finalContent = '<figure><img referrerpolicy=\"no-referrer\" class=\"reader-full-img\" onerror=\"this.classList.add(\\'img-broken\\')\" src=\"' + heroImgUrl + '\"></figure>' + finalContent;" +
-                "    }" +
-                "    return JSON.stringify({ title: article.title || '', content: finalContent, text: article.textContent || '' });" +
-                "  } catch (e) {" +
-                "    return 'null';" +
-                "  }" +
-                "})();";
-    }
-
-    private static String loadReadabilityJs(Context context) throws Exception {
-        try (InputStream is = context.getAssets().open("Readability.js");
+    private static String loadAssetJs(Context context, String fileName) throws Exception {
+        try (InputStream is = context.getAssets().open(fileName);
              BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
             String line;
@@ -767,243 +616,263 @@ public class ReaderUtils {
                 Color.red(color), Color.green(color), Color.blue(color), (float) 0.24);
     }
 
-    private static String buildReaderHtml(NinjaWebView webView, String title, String host, int readTime, String content, String currentUrl) {
-        Context context = webView != null ? webView.getContext() : null;
-        if (context != null) {
-            HelperUtils.AppColors.init(context);
+    private static String formatArticleDate(String rawDate) {
+        if (rawDate == null || rawDate.trim().isEmpty()) return "";
+        String cleaned = rawDate.trim();
+        int year = -1, month = -1, day = -1;
+
+        java.util.regex.Matcher iso = java.util.regex.Pattern.compile("(\\d{4})-(\\d{1,2})-(\\d{1,2})").matcher(cleaned);
+        java.util.regex.Matcher num = java.util.regex.Pattern.compile("(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2,4})").matcher(cleaned);
+
+        if (iso.find()) {
+            year = Integer.parseInt(Objects.requireNonNull(iso.group(1)));
+            month = Integer.parseInt(Objects.requireNonNull(iso.group(2))) - 1;
+            day = Integer.parseInt(Objects.requireNonNull(iso.group(3)));
+        } else if (num.find()) {
+            int p1 = Integer.parseInt(Objects.requireNonNull(num.group(1)));
+            int p2 = Integer.parseInt(Objects.requireNonNull(num.group(2)));
+            int y = Integer.parseInt(Objects.requireNonNull(num.group(3)));
+            if (y < 100) y += 2000;
+            if (p2 > 12 && p1 <= 12) {
+                month = p1 - 1;
+                day = p2;
+            } else {
+                day = p1;
+                month = p2 - 1;
+            }
+            year = y;
         }
+
+        int hour = -1, minute = -1;
+        java.util.regex.Matcher timeMatcher = java.util.regex.Pattern
+                .compile("(?:T|[\\s,|•–-]+(?:at|um|[àa]|alle)?\\s*)(\\d{1,2})[:.](\\d{2})(?::\\d{2})?(?:\\s*(a\\.?m\\.?|p\\.?m\\.?))?", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(cleaned);
+        if (timeMatcher.find()) {
+            int h = Integer.parseInt(Objects.requireNonNull(timeMatcher.group(1)));
+            int m = Integer.parseInt(Objects.requireNonNull(timeMatcher.group(2)));
+            String ampm = timeMatcher.group(3);
+            if (ampm != null) {
+                String lowerAmPm = ampm.toLowerCase(Locale.ROOT).replace(".", "");
+                if ("pm".equals(lowerAmPm) && h < 12) h += 12;
+                else if ("am".equals(lowerAmPm) && h == 12) h = 0;
+            }
+            if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+                hour = h;
+                minute = m;
+            }
+        }
+
+        if (year > 0 && month >= 0 && day > 0) {
+            try {
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                cal.set(year, month, day, Math.max(hour, 0), Math.max(minute, 0), 0);
+                Locale locale = Locale.getDefault();
+                String datePattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMy");
+                String formattedDate = new java.text.SimpleDateFormat(datePattern, locale).format(cal.getTime());
+
+                if (hour >= 0) {
+                    String timePattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "jm");
+                    String formattedTime = new java.text.SimpleDateFormat(timePattern, locale).format(cal.getTime());
+                    if ("de".equalsIgnoreCase(locale.getLanguage()) && !formattedTime.toLowerCase(Locale.ROOT).contains("uhr")) {
+                        formattedTime += " Uhr";
+                    }
+                    return formattedDate + ", " + formattedTime;
+                }
+                return formattedDate;
+            } catch (Exception ignored) {}
+        }
+        return "";
+    }
+
+    private static String buildReaderHtml(NinjaWebView webView, String title, String siteTitle, String sectionTitle, List<String> metaItems, String content, String currentUrl, boolean hasEmbeds, boolean hasPaywall, String pageLang) {
+        Context context = webView != null ? webView.getContext() : null;
+        if (context != null) HelperUtils.AppColors.init(context);
 
         String bg = toCssHex(HelperUtils.AppColors.colorSurface);
         String surface = toCssHex(HelperUtils.AppColors.colorSurfaceContainerHighest);
         String card = toCssHex(HelperUtils.AppColors.colorSurfaceContainerLow);
+        String quoteBg = toCssHex(HelperUtils.AppColors.colorSecondaryContainer);
+        String quoteText = toCssHex(HelperUtils.AppColors.colorOnSecondaryContainer);
         String text = toCssHex(HelperUtils.AppColors.colorOnSurface);
         String muted = toCssHex(HelperUtils.AppColors.colorOnSurfaceVariant);
         String accent = toCssHex(HelperUtils.AppColors.colorSecondary);
         String border = toCssHex(HelperUtils.AppColors.colorOutlineVariant);
         String selection = toCssRgba(HelperUtils.AppColors.colorPrimary);
-
-        String faviconHtml = buildFaviconOrGlobeHtml(webView != null ? webView.getFavicon() : null);
-
-        String clockSvg = "<svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"margin-right: 4px; flex-shrink: 0;\">" +
-                "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>" +
-                "<polyline points=\"12 6 12 12 16 14\"></polyline>" +
-                "</svg>";
-        String readTimeSpan = "<span class=\"meta-time\">" + clockSvg + readTime + " min</span>";
-        String metaLine = host.isEmpty()
-                ? faviconHtml + " " + readTimeSpan
-                : faviconHtml + " <span class=\"meta-host\">" + host + "</span> <span class=\"meta-dot\">&middot;</span> " + readTimeSpan;
+        String errorColor = toCssHex(HelperUtils.AppColors.colorError);
 
         String base = currentUrl.split("#")[0];
-        String originalUrl = Html.escapeHtml(base + (base.contains("?") ? "&" : "?") + "no_reader=1");
-        String reloadUrl = Html.escapeHtml(currentUrl);
+        String originalUrl = Html.escapeHtml(base + (base.contains("?") ? "&" : "?") + "no_reader=1#reader_btn=orig");
+        String embedUrl = Html.escapeHtml(base + (base.contains("?") ? "&" : "?") + "no_reader=1#reader_btn=embed");
+        String reloadUrl = Html.escapeHtml(base + "#reader_btn=reload");
+        String wikiHelpUrl = "https://codeberg.org/Gaukler_Faun/FOSS_Browser/wiki/Home";
 
-        String origLabel = context != null
-                ? Html.escapeHtml(context.getString(R.string.setting_reader_orig))
-                : "Original site";
-        String reloadLabel = context != null
-                ? Html.escapeHtml(context.getString(R.string.menu_reload))
-                : "Reload";
+        String origLabel = Html.escapeHtml(context != null ? context.getString(R.string.reader_original_site) : "Original site");
+        String embedLabel = Html.escapeHtml(context != null ? context.getString(R.string.reader_embedded_content) : "Hidden embeds — open original site");
+        String reloadLabel = Html.escapeHtml(context != null ? context.getString(R.string.menu_reload) : "Reload");
+        String helpLabel = Html.escapeHtml(context != null ? context.getString(R.string.app_help) : "Help");
+        String navLabel = Html.escapeHtml(context != null ? context.getString(R.string.setting_reader) : "Reading mode");
+        String copyLabelRaw = context != null ? context.getString(R.string.menu_shareClipboard) : "Copy to clipboard";
+        String paywallLabel = Html.escapeHtml(context != null ? context.getString(R.string.reader_paywall_content) : "Paywall — open original site");
 
-        String externalIconSvg = "<svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\">" +
-                "<path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"></path>" +
-                "<polyline points=\"15 3 21 3 21 9\"></polyline>" +
-                "<line x1=\"10\" y1=\"14\" x2=\"21\" y2=\"3\"></line>" +
-                "</svg>";
+        String infoBadgeHtml = "";
+        if (hasPaywall) {
+            String lockSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display: block;\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\" ry=\"2\"></rect><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"></path></svg>";
+            infoBadgeHtml = "<a href=\"" + embedUrl + "\" class=\"reader-info-btn\" title=\"" + paywallLabel + "\" aria-label=\"" + paywallLabel + "\" style=\"display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--error); padding: 8px; margin: -8px -8px -8px -2px; text-decoration: none;\">" + lockSvg + "</a>";
+        } else if (hasEmbeds) {
+            String playSvg = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display: block;\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"10 8 16 12 10 16 10 8\"></polygon></svg>";
+            infoBadgeHtml = "<a href=\"" + embedUrl + "\" class=\"reader-info-btn\" title=\"" + embedLabel + "\" aria-label=\"" + embedLabel + "\" style=\"display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--accent); padding: 8px; margin: -8px -8px -8px -2px; text-decoration: none;\">" + playSvg + "</a>";
+        }
 
-        String reloadIconSvg = "<svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"flex-shrink: 0;\">" +
-                "<polyline points=\"23 4 23 10 17 10\"></polyline>" +
-                "<path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"></path>" +
-                "</svg>";
+        String line1Html = (siteTitle != null && !siteTitle.isEmpty()) ? "<div class=\"meta-row-site\"><span class=\"meta-ellipsis\">" + siteTitle + "</span>" + infoBadgeHtml + "</div>" : "";
+        String line2Html = (sectionTitle != null && !sectionTitle.isEmpty()) ? "<div class=\"meta-row-section\">" + sectionTitle + "</div>" : "";
+        String line3Html = (metaItems != null && !metaItems.isEmpty()) ? "<div class=\"meta-row-details\">" + String.join("", metaItems) + "</div>" : "";
+        String metaBox = "<div class=\"meta\">" + line1Html + line2Html + line3Html + "</div>";
+        String headingHtml = (title != null && !title.isEmpty()) ? "<h1>" + title + "</h1>" : "";
 
-        String topActionBar = "<div class=\"top-actions\">" +
-                "<a href=\"" + originalUrl + "\" class=\"top-btn\">" + externalIconSvg + "<span>" + origLabel + "</span></a>" +
-                "<a href=\"" + reloadUrl + "\" class=\"top-btn\">" + reloadIconSvg + "<span>" + reloadLabel + "</span></a>" +
-                "</div>";
+        String externalIconSvg = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"></path><polyline points=\"15 3 21 3 21 9\"></polyline><line x1=\"10\" y1=\"14\" x2=\"21\" y2=\"3\"></line></svg>";
+        String reloadIconSvg = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"23 4 23 10 17 10\"></polyline><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"></path></svg>";
+        String helpIconSvg = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"></path><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>";
 
-        return "<!DOCTYPE html>" +
-                "<html data-foss-reader=\"1\">" +
-                "<head>" +
-                "  <meta charset=\"utf-8\">" +
-                "  <base href=\"" + Html.escapeHtml(currentUrl) + "\">" +
-                "  <title>" + title + "</title>" +
-                "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
-                "  <meta name=\"color-scheme\" content=\"light dark\">" +
-                "  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src * data: blob: http: https:; style-src 'unsafe-inline';\">" +
-                "  <style>" +
-                "    :root {" +
-                "      --bg: " + bg + "; --surface: " + surface + "; --card: " + card + ";" +
-                "      --text: " + text + "; --muted: " + muted + "; --accent: " + accent + ";" +
-                "      --border: " + border + "; --selection: " + selection + ";" +
-                "    }" +
-                "    * { box-sizing: border-box; -webkit-tap-highlight-color: var(--selection); }" +
-                "    ::selection { background: var(--selection); }" +
-                "    body {" +
-                "      max-width: 62ch; margin: 0 auto; padding: 20px 18px 72px 18px;" +
-                "      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;" +
-                "      font-size: 17.5px; line-height: 1.66; color: var(--text);" +
-                "      background-color: var(--bg); word-wrap: break-word;" +
-                "      -webkit-font-smoothing: antialiased;" +
-                "    }" +
-                "    .top-actions {" +
-                "      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;" +
-                "      margin-bottom: 16px;" +
-                "    }" +
-                "    .top-btn {" +
-                "      display: inline-flex; align-items: center; gap: 6px;" +
-                "      background: var(--card); color: var(--muted);" +
-                "      border: 1px solid var(--border); text-decoration: none;" +
-                "      padding: 6px 12px; border-radius: 8px;" +
-                "      font-size: 0.80em; font-weight: 600;" +
-                "    }" +
-                "    .article-header {" +
-                "      padding-bottom: 18px; margin-bottom: 22px;" +
-                "      border-bottom: 1.5px solid var(--border);" +
-                "    }" +
-                "    .meta {" +
-                "      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;" +
-                "      background-color: var(--surface); padding: 8px 13px;" +
-                "      border-radius: 8px; font-size: 0.74em; line-height: 1.4;" +
-                "      text-transform: uppercase; letter-spacing: 0.05em;" +
-                "      color: var(--text); font-weight: 700; margin-bottom: 14px;" +
-                "      max-width: 100%;" +
-                "    }" +
-                "    .meta-host {" +
-                "      overflow-wrap: anywhere; word-break: break-word;" +
-                "    }" +
-                "    .meta-dot {" +
-                "      color: var(--muted);" +
-                "    }" +
-                "    .meta-time {" +
-                "      white-space: nowrap; display: inline-flex; align-items: center;" +
-                "      color: var(--accent);" +
-                "    }" +
-                "    h1 {" +
-                "      font-size: 1.50em; line-height: 1.24; font-weight: 800;" +
-                "      letter-spacing: -0.015em; color: var(--text); margin: 0;" +
-                "    }" +
-                "    .article-header + p {" +
-                "      font-size: 1.05em; line-height: 1.60; font-weight: 500;" +
-                "      color: var(--text); margin-bottom: 1.3em;" +
-                "    }" +
-                "    h2 {" +
-                "      font-size: 1.18em; line-height: 1.32; font-weight: 700;" +
-                "      letter-spacing: -0.01em; color: var(--accent); margin: 1.7em 0 0.5em 0;" +
-                "    }" +
-                "    h3, h4 {" +
-                "      font-size: 1.05em; line-height: 1.38; font-weight: 700;" +
-                "      color: var(--text); margin: 1.4em 0 0.45em 0;" +
-                "    }" +
-                "    p { margin: 0 0 1.2em 0; }" +
-                "    a {" +
-                "      color: var(--accent); text-decoration: underline;" +
-                "      text-decoration-thickness: 1.5px; text-underline-offset: 3px;" +
-                "      overflow-wrap: anywhere;" +
-                "    }" +
-                "    ul, ol {" +
-                "      margin: 1.4em 0; padding: 13px 16px 13px 32px;" +
-                "      background: var(--card); border-radius: 8px;" +
-                "      border: 1px solid var(--border);" +
-                "    }" +
-                "    li { margin-bottom: 0.45em; }" +
-                "    li:last-child { margin-bottom: 0; }" +
-                "    li::marker { color: var(--accent); font-weight: 700; }" +
-                "    aside {" +
-                "      margin: 1.6em 0; padding: 15px 16px;" +
-                "      background: var(--card); border-radius: 8px;" +
-                "      border: 1px solid var(--border);" +
-                "      border-top: 3.5px solid var(--accent);" +
-                "      font-size: 0.95em;" +
-                "    }" +
-                "    aside > *:first-child { margin-top: 0; }" +
-                "    aside > *:last-child { margin-bottom: 0; }" +
-                "    figure {" +
-                "      margin: 1.6em 0 2.1em 0; padding: 0; background: var(--card);" +
-                "      border-radius: 8px; border: 1px solid var(--border);" +
-                "      overflow: hidden; display: flex; flex-direction: column;" +
-                "    }" +
-                "    figure * {" +
-                "      margin-top: 0 !important; margin-bottom: 0 !important;" +
-                "    }" +
-                "    figure *:empty:not(img) {" +
-                "      display: none !important;" +
-                "    }" +
-                "    figcaption {" +
-                "      font-size: 0.80em; line-height: 1.45; color: var(--muted);" +
-                "      padding: 10px 14px 12px 14px; text-align: left;" +
-                "      border-top: 1px solid var(--border);" +
-                "    }" +
-                "    figcaption small, figcaption cite, figcaption span:last-child {" +
-                "      display: block; margin-top: 4px !important;" +
-                "      font-size: 0.92em; opacity: 0.82;" +
-                "    }" +
-                "    figcaption:empty { display: none !important; }" +
-                "    img {" +
-                "      width: 100%; max-width: 100%; height: auto;" +
-                "      border-radius: 8px; border: 1px solid var(--border);" +
-                "      margin: 1.6em auto 2.1em auto; display: block;" +
-                "      font-size: 0.78em; line-height: 1.45; font-style: italic;" +
-                "      color: var(--muted); opacity: 0.88;" +
-                "      padding: 0;" +
-                "    }" +
-                "    figure img {" +
-                "      margin: 0 !important; border: none !important; border-radius: 0 !important;" +
-                "      width: 100%; display: block; padding: 0 !important;" +
-                "    }" +
-                "    img.reader-inline-img {" +
-                "      max-width: 100%; width: auto; height: auto;" +
-                "      vertical-align: middle; border: none; border-radius: 0; margin: 0 2px; display: inline-block;" +
-                "      padding: 0 !important; opacity: 1;" +
-                "    }" +
-                "    img.img-broken {" +
-                "      display: none !important;" +
-                "    }" +
-                "    blockquote {" +
-                "      position: relative; margin: 1.6em 0; padding: 14px 18px;" +
-                "      background: var(--card); border-left: 4px solid var(--accent);" +
-                "      border-radius: 0 8px 8px 0; font-style: italic; color: var(--text);" +
-                "    }" +
-                "    blockquote blockquote { margin: 0; padding: 0; border-left: none; background: transparent; }" +
-                "    blockquote p:last-child { margin-bottom: 0; }" +
-                "    q { font-style: italic; color: var(--muted); }" +
-                "    code {" +
-                "      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;" +
-                "      font-size: 0.86em; background: var(--surface);" +
-                "      padding: 2px 6px; border-radius: 6px; color: var(--text);" +
-                "    }" +
-                "    pre {" +
-                "      margin: 1.5em 0; padding: 13px 15px; background: var(--card);" +
-                "      border: 1px solid var(--border); border-radius: 8px;" +
-                "      overflow-x: auto; line-height: 1.45;" +
-                "    }" +
-                "    pre code { background: transparent; padding: 0; font-size: 0.84em; }" +
-                "    details {" +
-                "      margin: 1.4em 0; padding: 12px 15px; background: var(--card);" +
-                "      border: 1px solid var(--border); border-radius: 8px;" +
-                "    }" +
-                "    summary {" +
-                "      font-weight: 700; color: var(--accent); cursor: pointer;" +
-                "    }" +
-                "    hr {" +
-                "      border: none; height: 1.5px; background: var(--border);" +
-                "      margin: 2em auto; width: 40%;" +
-                "    }" +
-                "    table {" +
-                "      width: 100%; border-collapse: collapse; margin: 1.5em 0; font-size: 0.88em;" +
-                "      background: var(--card); border-radius: 8px; overflow: hidden;" +
-                "      display: block; overflow-x: auto;" +
-                "    }" +
-                "    th { background: var(--surface); color: var(--text); font-weight: 700; }" +
-                "    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; }" +
-                "  </style>" +
-                "</head>" +
-                "<body>" +
-                topActionBar +
-                "  <div class=\"article-header\">" +
-                "    <div class=\"meta\">" + metaLine + "</div>" +
-                "    <h1>" + title + "</h1>" +
-                "  </div>" +
-                content +
-                "</body>" +
-                "</html>";
+        String topActionBar = "<nav class=\"top-actions\" aria-label=\"" + navLabel + "\">" +
+                "<a href=\"" + originalUrl + "\" class=\"top-btn\" title=\"" + origLabel + "\" aria-label=\"" + origLabel + "\">" + externalIconSvg + "</a>" +
+                "<a href=\"" + reloadUrl + "\" class=\"top-btn\" title=\"" + reloadLabel + "\" aria-label=\"" + reloadLabel + "\">" + reloadIconSvg + "</a>" +
+                "<a href=\"" + wikiHelpUrl + "\" target=\"_blank\" rel=\"noopener\" class=\"top-btn\" title=\"" + helpLabel + "\" aria-label=\"" + helpLabel + "\">" + helpIconSvg + "</a></nav>";
+
+        String pageTitleTag = (title != null && !title.isEmpty()) ? title : (siteTitle != null ? siteTitle : "");
+        String resolvedLang = (pageLang != null && pageLang.matches("[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*")) ? pageLang : Locale.getDefault().getLanguage();
+        String safeLang = Html.escapeHtml(resolvedLang);
+
+        boolean isDarkTheme = Color.luminance(HelperUtils.AppColors.colorSurface) < 0.5f;
+        String schemeVal = isDarkTheme ? "dark" : "light";
+
+        return "<!DOCTYPE html><html lang=\"" + safeLang + "\" data-foss-reader=\"1\"><head>" +
+                "<meta charset=\"utf-8\"><base href=\"" + Html.escapeHtml(currentUrl) + "\"><title>" + pageTitleTag + "</title>" +
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><meta name=\"color-scheme\" content=\"" + schemeVal + "\">" +
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src * data: blob: http: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline';\">" +
+                "<style>" +
+
+                ":root { color-scheme: " + schemeVal + "; --bg: " + bg + "; --surface: " + surface + "; --card: " + card + "; --quote-bg: " + quoteBg + "; --quote-text: " + quoteText + "; --text: " + text + "; --muted: " + muted + "; --accent: " + accent + "; --border: " + border + "; --selection: " + selection + "; --error: " + errorColor + "; }" +
+                "* { box-sizing: border-box; -webkit-tap-highlight-color: var(--selection); } ::selection { background: var(--selection); }" +
+                "html { background-color: var(--bg) !important; }" +
+                "body { max-width: 62ch; margin: 0 auto; padding: 76px 16px 64px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 17.5px; line-height: 1.66; color: var(--text) !important; background-color: var(--bg) !important; word-wrap: break-word; -webkit-font-smoothing: antialiased; }" +
+                ".top-actions { position: fixed; top: 16px; right: 16px; z-index: 1000; display: flex; align-items: center; gap: 8px; }" +
+                ".top-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--text); border: 1px solid var(--border); text-decoration: none; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.22); }" +
+                ".top-btn svg { width: 20px; height: 20px; position: relative; z-index: 1; pointer-events: none; }" +
+                ".top-btn::after { content: \"\"; position: absolute; inset: 0; border-radius: 50%; background: var(--text); opacity: 0; transform: scale(0); transition: transform 0.35s ease-out, opacity 0.45s ease-out; pointer-events: none; }" +
+                ".top-btn:active::after { transform: scale(1.6); opacity: 0.16; transition: 0s; }" +
+                ".sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }" +
+                ".article-header { margin-bottom: 20px; }" +
+                ".meta { display: inline-flex; flex-direction: column; gap: 5px; max-width: 100%; background-color: var(--card); border: 1px solid var(--border); padding: 10px 14px; border-radius: 12px; font-size: 0.78em; line-height: 1.42; letter-spacing: 0.03em; margin-bottom: 14px; }" +
+                ".meta:last-child { margin-bottom: 0; }" +
+                ".meta-row-site { display: flex; align-items: center; min-width: 0; max-width: 100%; text-transform: uppercase; color: var(--accent); font-weight: 700; }" +
+                ".meta-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; min-width: 0; }" +
+                ".meta-row-section { display: block; max-width: 100%; color: var(--text); font-weight: 700; white-space: normal; overflow-wrap: anywhere; }" +
+                ".meta-row-details { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; overflow: hidden; min-width: 0; color: var(--muted); font-weight: 400; }" +
+                ".meta-item { position: relative; display: inline-flex; align-items: center; }" +
+                ".meta-item + .meta-item::before { content: \"•\"; position: absolute; left: -9px; opacity: 0.5; pointer-events: none; }" +
+                ".meta-item svg { display: inline-block; margin-right: 4px; flex-shrink: 0; }" +
+                "h1 { font-size: 1.50em; line-height: 1.24; font-weight: 800; letter-spacing: -0.015em; color: var(--text); margin: 0; }" +
+                ".article-header + p { font-size: 1.05em; line-height: 1.60; font-weight: 500; color: var(--text); margin-bottom: 24px; }" +
+                "h2 { font-size: 1.18em; line-height: 1.32; font-weight: 700; letter-spacing: -0.01em; color: var(--accent); margin: 24px 0 8px 0; }" +
+                "h3, h4 { font-size: 1.05em; line-height: 1.38; font-weight: 700; color: var(--text); margin: 24px 0 8px 0; }" +
+                "p, li, blockquote, .overview-card-desc { -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 6 3 2; } " +
+                "h1, h2, h3, h4, pre, code, .meta { -webkit-hyphens: none; hyphens: none; } " +
+                "p { margin: 0 0 16px 0; } a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; overflow-wrap: anywhere; }" +
+                "ul, ol { margin: 24px 0; padding: 12px 16px 12px 32px; background: var(--card); border-radius: 12px; border: 1px solid var(--border); }" +
+                "li { margin-bottom: 8px; } li:last-child { margin-bottom: 0; } li::marker { color: var(--accent); font-weight: 700; }" +
+                "aside { margin: 24px 0; padding: 16px; background: var(--quote-bg); color: var(--quote-text); border-radius: 12px; border: 1px solid var(--border); border-top: 4px solid var(--accent); font-size: 0.95em; }" +
+                "aside > *:first-child { margin-top: 0; } aside > *:last-child { margin-bottom: 0; }" +
+                "figure { margin: 24px auto; padding: 0; background: var(--card); border-radius: 6px; border: 1px solid var(--border); overflow: hidden; text-align: center; width: fit-content; max-width: 100%; }" +
+                "figure * { margin-top: 0 !important; margin-bottom: 0 !important; } figure *:empty:not(img):not(svg):not(svg *) { display: none !important; }" +
+                "figcaption { font-size: 0.80em; line-height: 1.45; color: var(--muted); padding: 12px 16px; text-align: left; border-top: 1px solid var(--border); overflow-wrap: anywhere; }" +
+                "figcaption small, figcaption cite, figcaption span:last-child { display: block; margin-top: 4px !important; font-size: 0.92em; opacity: 0.82; } figcaption:empty { display: none !important; }" +
+                "img { width: auto !important; max-width: 100% !important; height: auto !important; border-radius: 6px; border: 1px solid var(--border); margin: 24px auto; display: block; font-size: 0.78em; line-height: 1.45; font-style: italic; color: var(--muted); opacity: 0.88; padding: 0; }" +
+                "figure img { margin: 0 auto !important; border: none !important; border-radius: 0 !important; width: auto !important; max-width: 100% !important; height: auto !important; display: block; padding: 0 !important; }" +
+                "img.reader-inline-img { max-width: 100%; width: auto; height: auto; vertical-align: middle; border: none; border-radius: 0; margin: 0 2px; display: inline-block; padding: 0 !important; opacity: 1; }" +
+                "img.reader-favicon { width: 16px !important; height: 16px !important; margin: 0 !important; border: none !important; border-radius: 4px !important; display: inline-block !important; flex-shrink: 0; opacity: 1 !important; padding: 0 !important; }" +
+                "img.overview-card-img { display: block !important; margin: 0 auto !important; border: none !important; border-radius: 0 !important; width: auto !important; max-width: 100% !important; height: auto !important; opacity: 1 !important; }" +
+                ".overview-card { position: relative; margin: 12px 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }" +
+                ".overview-card-link { color: inherit; text-decoration: none; } .overview-card-link::after { content: \"\"; position: absolute; inset: 0; z-index: 10; }" +
+                "a.reader-img-link { display: block; text-decoration: none; border: none; } a img { pointer-events: auto; }" +
+                "blockquote { position: relative; margin: 24px 0; padding: 16px; background: var(--quote-bg); border-left: 4px solid var(--accent); border-radius: 0 12px 12px 0; font-style: italic; color: var(--quote-text); }" +
+                "blockquote blockquote { margin: 0; padding: 0; border-left: none; background: transparent; } blockquote p:last-child { margin-bottom: 0; }" +
+                "q { font-style: italic; color: var(--muted); }" +
+                "code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em; background: var(--surface); padding: 2px 6px; border-radius: 6px; color: var(--accent); }" +
+                "pre { position: relative; margin: 24px 0; padding: 38px 16px 14px 16px; background: var(--surface); border: none; border-radius: 12px; overflow-x: auto; line-height: 1.48; }" +
+                "pre::before { content: \"\"; position: absolute; top: 14px; left: 16px; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); opacity: 0.45; box-shadow: 15px 0 0 var(--muted), 30px 0 0 var(--muted); }" +
+                "pre code { background: transparent; padding: 0; font-size: 0.84em; color: var(--text); }" +
+                ".copy-code-btn { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: none; background: transparent; cursor: pointer; }" +
+                ".copy-code-pill { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }" +
+                ".copy-code-pill svg { width: 14px; height: 14px; pointer-events: none; }" +
+                ".reader-img-zoom-wrap { position: relative; display: block; margin: 0; padding: 0; }" +
+                ".reader-img-zoom-btn { position: absolute; right: 0; bottom: 0; width: 48px; height: 48px; max-height: 100%; display: inline-flex; align-items: flex-end; justify-content: flex-end; padding: 6px; text-decoration: none; z-index: 5; }" +
+                ".reader-img-zoom-pill { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); opacity: 0.72; box-shadow: 0 1px 3px rgba(0,0,0,0.16); transition: opacity 0.15s ease; }" +
+                ".reader-img-zoom-btn:active .reader-img-zoom-pill, .reader-img-zoom-btn:focus-visible .reader-img-zoom-pill { opacity: 1; }" +
+                ".reader-img-zoom-pill svg { width: 12px; height: 12px; pointer-events: none; }" +
+                "details { margin: 24px 0; padding: 12px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }" +
+                "summary { font-weight: 700; color: var(--accent); cursor: pointer; }" +
+                "hr { border: none; height: 1px; background: var(--border); margin: 24px auto; width: 40%; }" +
+                "table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 0.88em; background: var(--card); border-radius: 6px; overflow: hidden; display: block; overflow-x: auto; }" +
+                "th { background: var(--surface); color: var(--text); font-weight: 700; } th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }" +
+                ".top-btn, .reader-info-btn, .copy-code-btn { -webkit-touch-callout: none; user-select: none; }" +
+                "a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }" +
+                ".reader-toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 16px); background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 8px 16px; border-radius: 999px; font-size: 0.84em; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.28); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 2000; white-space: nowrap; }" +
+                ".reader-toast.show { opacity: 1; transform: translate(-50%, 0); }" +
+                "@media (prefers-reduced-motion: reduce) { .top-btn::after, .reader-toast { transition: none !important; } }" +
+                "</style></head><body>" + topActionBar +
+                "<header class=\"article-header\">" + metaBox + headingHtml + "</header><main>" + content + "</main>" +
+                "<div id=\"reader-toast\" class=\"reader-toast\" role=\"status\" aria-live=\"polite\"></div>" +
+                "<script>(function(){function initReaderUi(){" +
+                "var label=" + JSONObject.quote(copyLabelRaw) + ";" +
+                "var copySvg='<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"9\" width=\"13\" height=\"13\" rx=\"2\" ry=\"2\"></rect><path d=\"M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1\"></path></svg>';" +
+                "var checkSvg='<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg>';" +
+                "function showToast(msg){var t=document.getElementById('reader-toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(window.__rt);window.__rt=setTimeout(function(){t.classList.remove('show');},1800);}" +
+                "document.querySelectorAll('.org-src-container > code, main > code, p > code:only-child').forEach(function(c){" +
+                "  if(c.closest('pre'))return;" +
+                "  var isOrg=c.parentElement&&c.parentElement.classList.contains('org-src-container');" +
+                "  var isBlock=isOrg||c.querySelector('br')||c.innerText.indexOf('\\n')!==-1;" +
+                "  if(!isBlock)return;" +
+                "  var pre=document.createElement('pre');" +
+                "  var target=isOrg?c.parentElement:c;" +
+                "  target.parentNode.replaceChild(pre,target);" +
+                "  pre.appendChild(c);" +
+                "});" +
+                "document.querySelectorAll('pre').forEach(function(pre){" +
+                "  if(pre.querySelector('.copy-code-btn'))return;" +
+                "  var codeEl=pre.querySelector('code');" +
+                "  var txt=(codeEl?codeEl.innerText:pre.innerText).trim();" +
+                "  var a=document.createElement('a');a.className='copy-code-btn';a.setAttribute('role','button');a.setAttribute('aria-label',label);a.title=label;" +
+                "  a.href='https://' + 'reader-copy.invalid' + String.fromCharCode(63) + 'text' + String.fromCharCode(61) + encodeURIComponent(txt);" +
+                "  a.innerHTML='<span class=\"copy-code-pill\">'+copySvg+'</span>';" +
+                "  a.addEventListener('click',function(){" +
+                "    var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);" +
+                "    a.innerHTML='<span class=\"copy-code-pill\">'+checkSvg+'</span>';" +
+                "    showToast(label);" +
+                "    setTimeout(function(){a.innerHTML='<span class=\"copy-code-pill\">'+copySvg+'</span>';},1500);" +
+                "  });" +
+                "  pre.appendChild(a);" +
+                "});" +
+                "window.__rImgErr=function(im){" +
+                "  if(!im||!im.parentNode)return;" +
+                "  var u=im.getAttribute('src');if(!u)return;" +
+                "  if(!im.dataset.queryStripped&&u.indexOf('?')!==-1){" +
+                "    im.dataset.queryStripped='1';" +
+                "    im.setAttribute('src',u.split('?')[0]);" +
+                "    return;" +
+                "  }" +
+                "  if(!im.dataset.noRefTried){im.dataset.noRefTried='1';im.referrerPolicy='no-referrer';im.removeAttribute('src');setTimeout(function(){im.setAttribute('src',u);},30);return;}" +
+                "  var alt=(im.getAttribute('alt')||'').trim();" +
+                "  var fig=im.closest('figure');" +
+                "  if(alt.length>=5){" +
+                "    var box=document.createElement('div');box.style.cssText='padding:14px 16px;background:var(--surface);color:var(--muted);font-size:0.85em;font-style:italic;text-align:left;';" +
+                "    if(!fig)box.style.cssText+='margin:24px 0;border-radius:6px;border:1px solid var(--border);';" +
+                "    box.textContent=alt;im.replaceWith(box);" +
+                "  }else{" +
+                "    im.remove();if(fig&&!fig.querySelector('img')&&fig.textContent.trim().length===0)fig.remove();" +
+                "  }" +
+                "};" +
+                "document.querySelectorAll('main img:not(.reader-inline-img)').forEach(function(im){if(im.complete&&im.naturalWidth===0)window.__rImgErr(im);});" +
+                "}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',initReaderUi);}else{initReaderUi();}" +
+                "})();</script></body></html>";
     }
 }

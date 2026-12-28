@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Nội dung trả phí — mở trang gốc</string>
+    <string name="reader_meta_words">Số từ:</string>
+    <string name="reader_meta_published">Đã đăng:</string>
+    <string name="reader_meta_updated">Đã cập nhật:</string>
+    <string name="reader_meta_author">Tác giả:</string>
+
+    <string name="reader_original_site">Trang gốc</string>
+    <string name="reader_embedded_content">Nội dung nhúng bị ẩn — mở trang gốc</string>
+
+    <string name="setting_reader">Chế độ đọc</string>
+    <string name="setting_reader_error">Không tìm thấy bài viết.</string>
+    <string name="notification_player">Vuốt để dừng</string>
+    <string name="settings_player">Âm thanh trong nền</string>
+
     <string name="adblock_list_standard">Tiêu chuẩn (HaGeZi Light – Khuyên dùng)</string>
     <string name="adblock_list_strict">Nghiêm ngặt (HaGeZi Pro – Bảo vệ tối đa)</string>
     <string name="adblock_list_classic">Cổ điển (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Chỉ khôi phục cơ sở dữ liệu từ bản sao lưu</string>
     <string name="pref_restore_db_title">Khôi phục cơ sở dữ liệu</string>
     <string name="settings_data_all">Tất cả dữ liệu</string>
+    <string name="klingon_mode_enabled">"Bật tiếng Klingon (tlhIngan Hol). 🖖 "</string>
 </resources>

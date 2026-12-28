@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Placený obsah — otevřít původní stránku</string>
+    <string name="reader_meta_words">Slov:</string>
+    <string name="reader_meta_published">Publikováno:</string>
+    <string name="reader_meta_updated">Aktualizováno:</string>
+    <string name="reader_meta_author">Autor:</string>
+
+    <string name="reader_original_site">Původní stránka</string>
+    <string name="reader_embedded_content">Skrytý vložený obsah — otevřít původní stránku</string>
+
+
+    <string name="setting_reader">Režim čtení</string>
+    <string name="setting_reader_error">Nebyl nalezen žádný článek.</string>
+    <string name="notification_player">Přejetím zastavíte</string>
+    <string name="settings_player">Zvuk na pozadí</string>
 
     <string name="adblock_list_standard">Standardní (HaGeZi Light – Doporučeno)</string>
     <string name="adblock_list_strict">Přísný (HaGeZi Pro – Maximální ochrana)</string>
@@ -178,4 +192,5 @@
     <string name="pref_restore_db_summary">Obnoví pouze databáze ze zálohy</string>
     <string name="pref_restore_db_title">Obnovit databázi</string>
     <string name="settings_data_all">Všechna data</string>
+    <string name="klingon_mode_enabled">"Povolit klingonštinu (tlhIngan Hol). 🖖 "</string>
 </resources>

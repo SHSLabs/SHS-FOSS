@@ -145,12 +145,13 @@ public class NinjaWebChromeClient extends WebChromeClient {
             ninjaWebView.updateTitle(newTitle, url);
         }
     }
-
     @Override
     public void onReceivedIcon(WebView view, Bitmap icon) {
         ninjaWebView.setFavicon(icon);
         super.onReceivedIcon(view, icon);
     }
+
+
 
     @Override
     public boolean onCreateWindow(WebView view, boolean dialog, boolean userGesture, Message resultMsg) {

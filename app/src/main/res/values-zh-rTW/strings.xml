@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">付費內容 — 開啟原網頁</string>
+    <string name="reader_meta_words">字數：</string>
+    <string name="reader_meta_published">發佈於：</string>
+    <string name="reader_meta_updated">更新於：</string>
+    <string name="reader_meta_author">作者：</string>
+
+    <string name="reader_original_site">原網頁</string>
+    <string name="reader_embedded_content">已隱藏嵌入內容 — 開啟原網頁</string>
+
+    <string name="setting_reader">閱讀模式</string>
+    <string name="setting_reader_error">找不到文章。</string>
+    <string name="notification_player">滑動以停止</string>
+    <string name="settings_player">背景播放音訊</string>
+
     <string name="adblock_list_standard">標準 (HaGeZi Light – 推薦)</string>
     <string name="adblock_list_strict">嚴格 (HaGeZi Pro – 最大保護)</string>
     <string name="adblock_list_classic">經典 (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">僅從備份還原資料庫</string>
     <string name="pref_restore_db_title">還原資料庫</string>
     <string name="settings_data_all">所有資料</string>
+    <string name="klingon_mode_enabled">"啟用克林貢語 (tlhIngan Hol)。🖖 "</string>
 </resources>

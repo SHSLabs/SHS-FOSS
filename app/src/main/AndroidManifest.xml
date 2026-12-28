@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:tools="http://android.com"
+    xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -11,7 +10,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -69,7 +67,20 @@
             android:fitsSystemWindows="true"
             android:exported="true"
             android:launchMode="singleTask">
-            <!-- 1. FILTER: Text- und Code-Dateien (z.B. aus File-Managern) -->
+
+            <!-- App-Launcher -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Systemweite Websuche -->
+            <intent-filter>
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- Text- und Code-Dateien (z.B. aus File-Managern) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -79,14 +90,13 @@
                 <data android:mimeType="application/xml" />
             </intent-filter>
 
-            <!-- 3. FILTER: Speziell für Web-Links (HTTP/HTTPS) -->
+            <!-- Web-Links (HTTP/HTTPS) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
-                <!-- Optional: Falls die App nur auf bestimmte Domains reagieren soll, hier 'android:host' ergänzen -->
             </intent-filter>
 
             <!-- Text über das Android 'Teilen'-Menü empfangen -->
@@ -96,15 +106,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- Launcher-Eintrag & Systemweite Websuche -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <action android:name="android.intent.action.WEB_SEARCH" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-            <!-- Erlaubt es, markierten Text aus anderen Apps direkt im FOSS-Browser zu öffnen -->
+            <!-- Markierten Text aus anderen Apps direkt im FOSS-Browser öffnen -->
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -138,11 +140,6 @@
             </intent-filter>
         </activity>
 
-        <!--
-          Einstellungs-Activities:
-          WICHTIG ab Android 12+: Müssen explizit android:exported="false" deklariert werden,
-          da sie nur App-intern aufgerufen werden und sonst ein Sicherheitsrisiko darstellen!
-        -->
         <activity android:name="de.baumann.browser.activity.Settings_Activity" android:label="@string/setting_title_browser" android:exported="false" />
         <activity android:name="de.baumann.browser.activity.Settings_ProfileList" android:label="@string/setting_title_savedWebSites" android:exported="false" />
         <activity android:name="de.baumann.browser.activity.Settings_Backup" android:label="@string/setting_title_data" android:exported="false" />
@@ -155,3 +152,4 @@
     </application>
 
 </manifest>
+

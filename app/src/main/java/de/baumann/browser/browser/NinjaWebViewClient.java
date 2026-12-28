@@ -143,20 +143,21 @@ public class NinjaWebViewClient extends WebViewClient {
         else ninjaWebView.postInvalidate();
 
         CookieManager.getInstance().flush();
-        sp.edit().putString("mCurrentUrl", url).apply();
+        if (!"about:blank".equals(url)) {
+            sp.edit().putString("mCurrentUrl", url).apply();
+        }
 
         if (ninjaWebView.isSaveData()) {
             view.evaluateJavascript("document.querySelectorAll('video').forEach(v => v.pause());", null);
         }
 
-        if (ninjaWebView.isHistory()) {
+        if (ninjaWebView.isHistory() && !"about:blank".equals(url)) {
             RecordAction action = new RecordAction(context);
             action.open(true);
-            String currentUrl = ninjaWebView.getUrl();
-            if (action.checkUrl(currentUrl, RecordUnit.TABLE_HISTORY)) {
-                action.deleteURL(currentUrl, RecordUnit.TABLE_HISTORY);
+            if (action.checkUrl(ReaderUtils.stripReaderTag(url), RecordUnit.TABLE_HISTORY)) {
+                action.deleteURL(ReaderUtils.stripReaderTag(url), RecordUnit.TABLE_HISTORY);
             }
-            action.addHistory(new Record(ninjaWebView.getTitle(), currentUrl, System.currentTimeMillis(), 0));
+            action.addHistory(new Record(ninjaWebView.getTitle(), ReaderUtils.stripReaderTag(url), System.currentTimeMillis(), 0));
             action.close();
         }
 
@@ -166,14 +167,17 @@ public class NinjaWebViewClient extends WebViewClient {
             view.evaluateJavascript(script, null);
         }
 
-        BrowserController controller = NinjaWebView.getBrowserController();
-        controller.saveOpenedTabs();
-
         // Sicherheitsnetz: Auch auslösen, wenn ein langer Artikel den frühen Reader-Mode beim Nachladen überschrieben hat
         if (view instanceof NinjaWebView webView) {
+            if ("about:blank".equals(url)) {
+                webView.setVisibility(View.VISIBLE);
+                webView.setAlpha(1f);
+                return;
+            }
             if (isReaderUiEnabledForUrl(view.getContext(), url)) {
                 ReaderUtils.enableReaderMode(webView, url);
             } else {
+                webView.setVisibility(View.VISIBLE);
                 webView.setAlpha(1f);
             }
         }
@@ -184,7 +188,6 @@ public class NinjaWebViewClient extends WebViewClient {
         super.onPageCommitVisible(view, url);
         if (view instanceof NinjaWebView webView) {
             webView.applyCustomSelectionStyle();
-
             // Falls der Reader für diese URL nicht aktiv ist, sicherstellen, dass die WebView sichtbar ist:
             if (!isReaderUiEnabledForUrl(view.getContext(), url) && webView.getAlpha() < 1f) {
                 webView.setAlpha(1f);
@@ -197,25 +200,26 @@ public class NinjaWebViewClient extends WebViewClient {
         final Uri uri = request.getUrl();
         final String url = uri.toString();
 
+        if (ReaderUtils.handleReaderCopyUrl(context, url)) {
+            return true;
+        }
+
         if (url.startsWith("http:") || url.startsWith("https:")) {
-            // Nur für Hauptseiten-Navigation (keine unsichtbaren Werbe-Iframes abfangen)
-            if (request.isForMainFrame() && ninjaWebView != null) {
-                // 1. Profil bei Domainwechsel zurücksetzen
-                if (!Objects.equals(HelperUtils.domain(view.getUrl()), HelperUtils.domain(url))
-                        && sp.getBoolean("sp_standard_always", true)) {
-                    sp.edit().putString("profile", "profileStandard").apply();
-                }
-                // 2. Tracking-Parameter & Redirects beim Link-Klick bereinigen
-                String cleanUrl = TrackingUtils.cleanIfEnabled(ninjaWebView, url);
-                if (!cleanUrl.equals(url)) {
-                    ninjaWebView.loadUrl(cleanUrl);
-                    return true;
-                }
-                // 3. Bei normalen GET-Links die eigenen Request-Header (inkl. leerem X-Requested-With) mitgeben
-                if ("GET".equalsIgnoreCase(request.getMethod())) {
-                    view.loadUrl(url, ninjaWebView.getRequestHeaders());
-                    return true;
-                }
+            // 1. Profil bei Domainwechsel zurücksetzen
+            if (!Objects.equals(HelperUtils.domain(view.getUrl()), HelperUtils.domain(url))
+                    && sp.getBoolean("sp_standard_always", true)) {
+                sp.edit().putString("profile", "profileStandard").apply();
+            }
+            // 2. Tracking-Parameter & Redirects beim Link-Klick bereinigen
+            String cleanUrl = TrackingUtils.cleanIfEnabled(ninjaWebView, url);
+            if (!cleanUrl.equals(url)) {
+                ninjaWebView.loadUrl(cleanUrl);
+                return true;
+            }
+            // 3. Bei normalen GET-Links die eigenen Request-Header (inkl. leerem X-Requested-With) mitgeben
+            if ("GET".equalsIgnoreCase(request.getMethod())) {
+                view.loadUrl(url, ninjaWebView.getRequestHeaders());
+                return true;
             }
             // POST-Requests oder Iframes lädt die WebView direkt selbst
             return false;
@@ -274,6 +278,35 @@ public class NinjaWebViewClient extends WebViewClient {
 
         if (sp.getBoolean("sp_audio", false) && isAudioStreamUrl(url.toLowerCase())) {
 
+            // 1. Signal vom Video empfangen: STARTEN oder PAUSIEREN
+            if (url.contains("?play_now=1") || url.contains("?pause_now=1")) {
+                boolean isPlay = url.contains("?play_now=1");
+                String cleanUrl = url.replace("?play_now=1", "").replace("?pause_now=1", "");
+
+                view.post(() -> {
+                    Intent intent = new Intent(context, de.baumann.browser.unit.MediaPlaybackService.class);
+                    if (isPlay) {
+                        long now = System.currentTimeMillis();
+                        if (now - lastMediaStartTime > 1500) {
+                            lastMediaStartTime = now;
+                            String pageTitle = view.getTitle();
+                            if (pageTitle == null || pageTitle.trim().isEmpty()) {
+                                pageTitle = context.getString(R.string.app_name);
+                            }
+                            intent.setAction(de.baumann.browser.unit.MediaPlaybackService.ACTION_PLAY);
+                            intent.putExtra(de.baumann.browser.unit.MediaPlaybackService.EXTRA_URL, cleanUrl);
+                            intent.putExtra(de.baumann.browser.unit.MediaPlaybackService.EXTRA_TITLE, pageTitle);
+                            ContextCompat.startForegroundService(context, intent);
+                        }
+                    } else {
+                        intent.setAction(de.baumann.browser.unit.MediaPlaybackService.ACTION_PAUSE);
+                        context.startService(intent);
+                    }
+                });
+                return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+            }
+
+            // 2. Benachrichtigungs-Erlaubnis
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasRequestedNotificationPermission) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -289,31 +322,46 @@ public class NinjaWebViewClient extends WebViewClient {
                 }
             }
 
-            long now = System.currentTimeMillis();
-            if (now - lastMediaStartTime > 2000) {
-                lastMediaStartTime = now;
-                view.post(() -> {
-                    String pageTitle = view.getTitle();
-                    if (pageTitle == null || pageTitle.trim().isEmpty()) {
-                        pageTitle = context.getString(R.string.app_name);
-                    }
-                    Intent intent = new Intent(context, de.baumann.browser.unit.MediaPlaybackService.class);
-                    intent.setAction(de.baumann.browser.unit.MediaPlaybackService.ACTION_PLAY);
-                    intent.putExtra(de.baumann.browser.unit.MediaPlaybackService.EXTRA_URL, url);
-                    intent.putExtra(de.baumann.browser.unit.MediaPlaybackService.EXTRA_TITLE, pageTitle);
-                    androidx.core.content.ContextCompat.startForegroundService(context, intent);
-                });
-            }
-
+            // 3. Video-Status überwachen (kein Auto-Start, Neustart nach Service-Ende möglich)
+            final String detectedUrl = url;
             view.post(() -> view.evaluateJavascript(
-                    "if (!window._muteInterval) {" +
-                            "  window._muteInterval = setInterval(function() {" +
-                            "    document.querySelectorAll('audio,video').forEach(e => { e.muted = true; });" +
-                            "  }, 500);" +
-                            "}",
+                    "(function() {" +
+                            "  if (window._lastAudioUrl !== '" + detectedUrl + "') {" +
+                            "    window._lastAudioUrl = '" + detectedUrl + "';" +
+                            "    window._isServicePlaying = false;" +
+                            "  }" +
+                            "  if (!window._audioCheckInterval) {" +
+                            "    window._isServicePlaying = false;" +
+                            "    document.addEventListener('play', function(e) {" +
+                            "      if ((e.target.tagName === 'VIDEO' || e.target.tagName === 'AUDIO') && window._lastAudioUrl) {" +
+                            "        e.target.muted = true;" +
+                            "        window._isServicePlaying = true;" +
+                            "        fetch(window._lastAudioUrl + '?play_now=1').catch(function(){});" +
+                            "      }" +
+                            "    }, true);" +
+                            "    window._audioCheckInterval = setInterval(function() {" +
+                            "      var medias = document.querySelectorAll('audio,video');" +
+                            "      var anyPlaying = false;" +
+                            "      medias.forEach(function(m) {" +
+                            "        m.muted = true;" +
+                            "        if (!m.paused && !m.ended && m.readyState > 2) {" +
+                            "          anyPlaying = true;" +
+                            "        }" +
+                            "      });" +
+                            "      if (anyPlaying && !window._isServicePlaying && window._lastAudioUrl) {" +
+                            "        window._isServicePlaying = true;" +
+                            "        fetch(window._lastAudioUrl + '?play_now=1').catch(function(){});" +
+                            "      } else if (!anyPlaying && window._isServicePlaying && !document.hidden) {" +
+                            "        window._isServicePlaying = false;" +
+                            "        fetch(window._lastAudioUrl + '?pause_now=1').catch(function(){});" +
+                            "      }" +
+                            "    }, 500);" +
+                            "  }" +
+                            "})();",
                     null
             ));
         }
+
 
         return super.shouldInterceptRequest(view, request);
     }

@@ -1,1 +1,1 @@
-Lightweight, privacy-focused Android browser with Reader Mode and AdBlock.
+Privacy browser with AdBlock, per-site rules, Reader Mode & one-handed UI.

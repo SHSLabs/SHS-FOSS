@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Платный контент — открыть исходный сайт</string>
+    <string name="reader_meta_words">Слова:</string>
+    <string name="reader_meta_published">Опубликовано:</string>
+    <string name="reader_meta_updated">Обновлено:</string>
+    <string name="reader_meta_author">Автор:</string>
+
+    <string name="reader_original_site">Исходный сайт</string>
+    <string name="reader_embedded_content">Скрытые вставки — открыть исходный сайт</string>
+
+    <string name="setting_reader">Режим чтения</string>
+    <string name="setting_reader_error">Статья не найдена.</string>
+    <string name="notification_player">Смахните, чтобы остановить</string>
+    <string name="settings_player">Звук в фоне</string>
+
     <string name="adblock_list_standard">Стандартный (HaGeZi Light – Рекомендуется)</string>
     <string name="adblock_list_strict">Строгий (HaGeZi Pro – Максимальная защита)</string>
     <string name="adblock_list_classic">Классический (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Восстанавливает только базы данных из резервной копии</string>
     <string name="pref_restore_db_title">Восстановить базу данных</string>
     <string name="settings_data_all">Все данные</string>
+    <string name="klingon_mode_enabled">"Включить клингонский язык (tlhIngan Hol). 🖖 "</string>
 </resources>

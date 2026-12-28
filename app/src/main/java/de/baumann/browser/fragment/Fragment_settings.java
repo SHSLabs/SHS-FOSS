@@ -183,7 +183,7 @@ public class Fragment_settings extends BasePreferenceFragment implements SharedP
         updatePrefSummary(findPreference(key));
         updateStartTabIcon(key, sharedPreferences);
 
-        if ("sp_theme".equals(key) || "useDynamicColor".equals(key)) {
+        if ("sp_theme".equals(key) || "useDynamicColor".equals(key) || "klingon".equals(key)) {
             sp.edit().putInt("restart_changed", 1).apply();
         }
 

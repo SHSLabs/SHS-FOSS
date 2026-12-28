@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">Fizetős tartalom — eredeti oldal megnyitása</string>
+    <string name="reader_meta_words">Szavak:</string>
+    <string name="reader_meta_published">Közzétéve:</string>
+    <string name="reader_meta_updated">Frissítve:</string>
+    <string name="reader_meta_author">Szerző:</string>
+
+    <string name="reader_original_site">Eredeti oldal</string>
+    <string name="reader_embedded_content">Rejtett beágyazások — eredeti oldal megnyitása</string>
+
+    <string name="setting_reader">Olvasómód</string>
+    <string name="setting_reader_error">Nem található cikk.</string>
+    <string name="notification_player">Csúsztassa a leállításhoz</string>
+    <string name="settings_player">Hang a háttérben</string>
+
     <string name="adblock_list_standard">Alapértelmezett (HaGeZi Light – Ajánlott)</string>
     <string name="adblock_list_strict">Szigorú (HaGeZi Pro – Maximális védelem)</string>
     <string name="adblock_list_classic">Klasszikus (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">Csak az adatbázisok visszaállítása biztonsági másolatból</string>
     <string name="pref_restore_db_title">Adatbázis visszaállítása</string>
     <string name="settings_data_all">Minden adat</string>
+    <string name="klingon_mode_enabled">"Klingon nyelv engedélyezése (tlhIngan Hol). 🖖 "</string>
 </resources>

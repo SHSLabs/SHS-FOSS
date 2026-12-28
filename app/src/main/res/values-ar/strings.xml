@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">محتوى مدفوع — افتح الصفحة الأصلية</string>
+    <string name="reader_meta_words">الكلمات:</string>
+    <string name="reader_meta_published">نُشر في:</string>
+    <string name="reader_meta_updated">حُدِّث في:</string>
+    <string name="reader_meta_author">الكاتب:</string>
+
+    <string name="reader_original_site">الموقع الأصلي</string>
+    <string name="reader_embedded_content">تضمينات مخفية — افتح الصفحة الأصلية</string>
+
+
+    <string name="setting_reader">وضع القراءة</string>
+    <string name="setting_reader_error">لم يتم العثور على مقال.</string>
+    <string name="notification_player">اسحب للإيقاف</string>
+    <string name="settings_player">تشغيل الصوت في الخلفية</string>
 
     <string name="adblock_list_standard">قياسي (HaGeZi Light – موصى به)</string>
     <string name="adblock_list_strict">صارم (HaGeZi Pro – أقصى حماية)</string>
@@ -178,4 +192,5 @@
     <string name="pref_restore_db_summary">استعادة قواعد البيانات فقط من النسخة الاحتياطية</string>
     <string name="pref_restore_db_title">استعادة قاعدة البيانات</string>
     <string name="settings_data_all">جميع البيانات</string>
+    <string name="klingon_mode_enabled">"تفعيل اللغة الكلينغونية (tlhIngan Hol). 🖖 "</string>
 </resources>

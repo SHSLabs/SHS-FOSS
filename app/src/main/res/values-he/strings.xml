@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="reader_paywall_content">חומת תשלום — פתיחת האתר המקורי</string>
+    <string name="reader_meta_words">מילים:</string>
+    <string name="reader_meta_published">פורסם:</string>
+    <string name="reader_meta_updated">עודכן:</string>
+    <string name="reader_meta_author">מאת:</string>
+
+    <string name="reader_original_site">האתר המקורי</string>
+    <string name="reader_embedded_content">הטמעות מוסתרות — פתיחת האתר המקורי</string>
+
+    <string name="setting_reader">Mode lecture</string>
+    <string name="setting_reader_error">Aucun article trouvé.</string>
+    <string name="notification_player">Balayer pour arrêter</string>
+    <string name="settings_player">Audio en arrière-plan</string>
+
     <string name="adblock_list_standard">רגיל (HaGeZi Light – מומלץ)</string>
     <string name="adblock_list_strict">מחמיר (HaGeZi Pro – הגנה מרבית)</string>
     <string name="adblock_list_classic">קלאסי (StevenBlack Unified)</string>
@@ -177,4 +191,5 @@
     <string name="pref_restore_db_summary">משחזר רק מסדי נתונים מגיבוי</string>
     <string name="pref_restore_db_title">שחזר מסד נתונים</string>
     <string name="settings_data_all">כל הנתונים</string>
+    <string name="klingon_mode_enabled">"הפעל שפה קלינגונית (tlhIngan Hol). 🖖 "</string>
 </resources>

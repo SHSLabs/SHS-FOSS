@@ -139,8 +139,8 @@
     </string-array>
 
     <string-array name="adblock_list_values" translatable="false">
-        <item>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/multi.txt</item>
-        <item>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt</item>
+        <item>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/hosts/multi.txt</item>
+        <item>https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/hosts/pro.txt</item>
         <item>https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts</item>
         <item>custom</item>
     </string-array>
