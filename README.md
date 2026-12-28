@@ -3,26 +3,26 @@
 </p>
 
 <p align="center">
-  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/README.md"><strong>Readme</strong></a> &nbsp;•&nbsp;
-  <a href="/Gaukler_Faun/FOSS_Browser/wiki"><strong>Wiki</strong></a> &nbsp;•&nbsp;
-  <a href="/Gaukler_Faun/FOSS_Browser/releases"><strong>Releases</strong></a> &nbsp;•&nbsp;
   <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/CHANGELOG.md"><strong>Changelog</strong></a> &nbsp;•&nbsp;
   <a href="/Gaukler_Faun/FOSS_Browser/issues"><strong>Issues</strong></a> &nbsp;•&nbsp;
-  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/SCREENSHOTS.md"><strong>Screenshots</strong></a> &nbsp;•&nbsp;
+  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/LICENSE.md"><strong>License</strong></a> &nbsp;•&nbsp;
   <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/PRIVACY.md"><strong>Privacy</strong></a> &nbsp;•&nbsp;
-  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/LICENSE.md"><strong>License</strong></a>
+  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/README.md"><strong>README</strong></a> &nbsp;•&nbsp;
+  <a href="/Gaukler_Faun/FOSS_Browser/releases"><strong>Releases</strong></a> &nbsp;•&nbsp;
+  <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/SCREENSHOTS.md"><strong>Screenshots</strong></a> &nbsp;•&nbsp;
+  <a href="/Gaukler_Faun/FOSS_Browser/wiki"><strong>Wiki</strong></a>
+  <br>
 </p>
 
 <br>
 
 > **A lightweight, privacy-focused Android browser built on the Android WebView.**  
-> **FOSS Browser** combines granular per-site privacy controls, a hardened Reader & Overview mode, background media playback, and effortless one-handed navigation - without the bloat of heavy custom rendering engines.
+> **FOSS Browser** combines per-site privacy controls, a clean Reader & Overview mode, background media playback, and easy one-handed navigation — without the bloat of heavy browser engines.
 
----
 
 ### Why Free & Open Source?
 
-Software that respects your privacy shouldn't be a black box. Licensed under **GPL-3.0**, FOSS Browser guarantees the **Four Essential Freedoms**:
+Software that respects your privacy should not be a black box. Licensed under **GPL-3.0**, FOSS Browser guarantees your **Four Essential Freedoms**:
 
 - 🚀 **Run:** Use the browser freely for any purpose.
 - 🔍 **Study & Change:** Inspect and modify the full source code anytime.
@@ -34,41 +34,42 @@ Software that respects your privacy shouldn't be a black box. Licensed under **G
 ### Key Features
 
 #### 🛡️ Privacy & Per-Site Control
-Configure a global **Standard Profile** and save custom rule sets for individual domains - toggling JavaScript, cookies, AdBlock, fingerprint protection, and hardware permissions per site.
+Set up a global **Standard Profile** and save custom rules for individual websites — toggle JavaScript, cookies, AdBlock, fingerprint protection, and permissions (like camera or location) per site.
 
-* **Built-in AdBlock:** Auto-updates in the background with curated hosts lists (e.g., Steven Black, HaGeZi) or your own custom blocklists.
-* **Cookie & Banner Blocking:** Block third-party cookies, auto-reject consent banners, and hide intrusive *"Install our app"* prompts.
-* **Anti-Tracking:** Strip tracking parameters (`?utm_...`, `?fbclid=...`), send `Sec-GPC: 1` (Global Privacy Control), suppress `X-Requested-With`, and enable fingerprint protection.
-* **Clean Exit:** Automatically wipe history, cookies, cache, and DOM storage when closing the app, and optionally disable Android Autofill.
-* **Zero Telemetry:** No analytics, no tracking, no data collection. Read the full [Privacy Policy](/Gaukler_Faun/FOSS_Browser/src/branch/master/PRIVACY.md).
+* **Built-in AdBlock:** Updates automatically in the background using trusted blocklists (e.g., Steven Black, HaGeZi) or your own custom lists.
+* **Cookie & Banner Blocking:** Block third-party cookies, automatically reject cookie consent banners, and hide annoying *"Install our app"* pop-ups.
+* **Anti-Tracking:** Remove tracking tags from links (`?utm_...`, `?fbclid=...`), send Global Privacy Control signals (`Sec-GPC: 1`), hide the app identifier (`X-Requested-With`), and enable fingerprint protection.
+* **Clean Exit:** Automatically clear your history, cookies, cache, and site data when closing the app, and optionally disable Android Autofill.
+* **Zero Telemetry:** No analytics, no tracking, and no data collection. Read the full [Privacy Policy](/Gaukler_Faun/FOSS_Browser/src/branch/master/PRIVACY.md).
 
 #### 📖 Distraction-Free Reader Mode
-Turn cluttered news sites and blogs into a calm, fast reading experience that adapts to your system theme.
+Turn cluttered news sites, blogs, and encyclopedias into a calm, fast reading view that works even when JavaScript is disabled.
 
-* **Clean Article View:** Extracts the main article via Mozilla Readability (with automatic retry on delayed loads), strips ads and teaser blocks, deduplicates images, adapts to your app's Material theme, and displays the domain, full lead/subhead teaser, word count, publication and update dates, and author.
-* **Homepage Overview Mode:** Automatically converts root domains and landing pages into a distraction-free card feed with article previews, thumbnails, and article counts.
-* **Hardened & Accessible (WCAG 2.1 AA):** Enforces a strict Content-Security-Policy (CSP) blocking external scripts and trackers, flags paywalled articles (`🔒`) or stripped interactive embeds (`ⓘ`) next to the domain for one-tap access to the original page, and includes semantic landmarks, screen-reader-only metadata labels, localized ARIA descriptions, and native long-press tooltip toasts.
+* **Clean Article & Wiki View:** Extracts the main article (using Mozilla Readability alongside dedicated support for Wikipedia, structured article data, and image galleries) — removing ads, comment sections, promo boxes, and duplicate images while keeping quotes, captions, and useful info like source, word count, date, and author.
+* **Auto-Generated Table of Contents:** Automatically adds a collapsible, translated Table of Contents to longer articles and wiki pages across 29+ languages so you can jump straight to any chapter.
+* **Homepage Overview Mode:** Automatically turns news homepages and overview pages into a clean card feed with article previews, thumbnails, and an article counter.
+* **Safe & Accessible (WCAG 2.1 AA):** Removes hidden scripts and unsafe links before showing the page, blocks external trackers via strict security rules (CSP), and marks paywalled articles (lock icon) or removed media players (play icon) so you can open the original page with one tap.
 
 #### 🎧 Background Media Playback
-Keep audio streams and web media playing smoothly in the background, even when switching apps or turning off the screen.
+Keep audio streams and web media playing smoothly in the background, even when switching apps or turning off your screen.
 
-* **Native Background Service:** Can be toggled globally in the settings and hands off direct media streams to a dedicated Android foreground service (`FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`) with a partial WakeLock for uninterrupted playback.
-* **Lightweight & Self-Cleaning:** Automatically stops playback, releases system resources, and removes the notification when the stream ends, encounters an error, or when you swipe away the player notification.
-* **Supported Media:** Works best with direct HTML5 audio/video files, podcasts, and web radio streams. Fragmented MSE/`blob:` streams (such as YouTube) and cross-origin `<iframe>` embeds are not supported by the native player.
+* **Background Player Service:** Can be enabled in the settings and hands off media streams to a dedicated Android background player so playback continues without interruption.
+* **Lightweight & Automatic Cleanup:** Automatically stops playback, frees up battery and memory, and closes the notification when the stream ends, runs into an error, or when you swipe away the player notification.
+* **Supported Media:** Works best with direct HTML5 audio/video files, podcasts, and web radio streams. Complex streaming players (such as YouTube) and external `<iframe>` embeds are not supported by the background player.
 
 #### 📱 One-Handed UI & Power Tools
-Designed with **Material You**, FOSS Browser adapts to your Day/Night theme and Android 12+ dynamic wallpaper colors - with all controls placed right at the bottom of your screen.
+Designed with **Material You**, FOSS Browser adapts to your Day/Night theme and Android 12+ wallpaper colors — placing all controls within easy thumb reach at the bottom of your screen.
 
-* **Smart Toolbar & Gestures:** Auto-hides while scrolling and supports nearly 20 customizable actions via **4-way swipe gestures** and **long-press shortcuts**.
-* **Bookmark Filters:** Organize large bookmark lists with color-coded custom labels (e.g., *News*, *Work*, *Shopping*) and open them via long-press on the bookmark icon.
-* **Tab & Session Control:** Open external links silently in background tabs, restore sessions after reboot, keep the screen awake while reading, or enable the playful **Cat Mode** 😺.
-* **Local Backups:** Export and restore bookmarks, history, saved domain profiles, and settings offline whenever you switch devices.
+* **Smart Toolbar & Gestures:** Hides automatically while scrolling and supports nearly 20 customizable actions via **4-way swipe gestures** and **long-press shortcuts**.
+* **Bookmark Filters:** Organize large bookmark collections with color-coded labels (e.g., *News*, *Work*, *Shopping*) and open them by long-pressing the bookmark icon.
+* **Tab & Session Control:** Open external links silently in background tabs, restore open tabs after a reboot, keep the screen awake while reading, or turn on the playful **Cat Mode** 😺.
+* **Local Backups:** Export and restore your bookmarks, history, saved site rules, and settings offline whenever you switch phones.
 
 #### ♿ Accessibility & Languages
-FOSS Browser is designed to be inclusive, comfortable to read, and accessible to everyone:
+FOSS Browser is built to be inclusive, comfortable to read, and accessible to everyone:
 
-* **Screen Reader with Navigation Support (WCAG 2.1 AA) and Visual Comfort:** Uses semantic HTML landmarks, localized ARIA labels, screen-reader-only metadata descriptions, generous touch targets, visible focus indicators, and native long-press tooltip toasts across the Reader Mode. Automatically adapts to your system's Material light or dark theme, supports `prefers-reduced-motion` to disable animations, and offers a built-in Night Mode for websites.
-* **29 Supported Languages:** Available in a wide range of languages (including RTL support for Arabic, Persian, and Hebrew). Missing a language or spotted a translation issue? Please [open an issue](/Gaukler_Faun/FOSS_Browser/issues) so we can add or improve it!
+* **Screen Reader Support (WCAG 2.1 AA) & Visual Comfort:** Uses clear page structure, translated screen-reader labels, large touch targets, visible keyboard focus outlines, and helpful button tooltips across the Reader Mode. Automatically matches your system's Material light or dark theme, respects your system's reduced-motion setting, and includes a built-in Night Mode for websites.
+* **29 Supported Languages:** Available in 29 languages (including right-to-left support for Arabic, Persian, and Hebrew). Missing your language or spotted a translation mistake? Please [open an issue](/Gaukler_Faun/FOSS_Browser/issues) so we can add or fix it!
 
 <p align="center">
   🇬🇧 English · 🇸🇦 العربية · 🖖 tlhIngan Hol · 🇨🇿 Čeština · 🇩🇪 Deutsch · 🇬🇷 Ελληνικά · 🌍 Esperanto · 🇪🇸 Español · 🇪🇪 Eesti · 🇮🇷 فارسی · 🇫🇷 Français · 🇮🇱 עברית · 🇭🇺 Magyar · 🇮🇩 Bahasa Indonesia · 🇮🇹 Italiano · 🇯🇵 日本語 · 🇳🇱 Nederlands · 🇵🇱 Polski · 🇵🇹 Português · 🇷🇴 Română · 🇷🇺 Русский · 🇭🇷 Srpskohrvatski · 🇷🇸 Српски · 🇸🇪 Svenska · 🇹🇷 Türkçe · 🇺🇦 Українська · 🇻🇳 Tiếng Việt · 🇨🇳 简体中文 · 🇹🇼 繁體中文
@@ -106,6 +107,6 @@ FOSS Browser is designed to be inclusive, comfortable to read, and accessible to
   <a href="/Gaukler_Faun/FOSS_Browser/src/branch/master/SCREENSHOTS.md"><strong>Screenshots</strong></a> &nbsp;•&nbsp;
   <a href="/Gaukler_Faun/FOSS_Browser/wiki"><strong>Wiki</strong></a>
   <br><br>
-  📦 <a href="https://f-droid.org/de/packages/de.baumann.browser/" target="_blank" rel="noopener noreferrer"><strong>Get it on F-Droid</strong></a> &nbsp;•&nbsp;
-  ☕ <a href="https://paypal.me/GauklerFaun" target="_blank" rel="noopener noreferrer"><strong>Support via PayPal</strong></a>
+  📦 <a href="https://f-droid.org" target="_blank" rel="noopener noreferrer"><strong>Get it on F-Droid</strong></a> &nbsp;•&nbsp;
+  ☕ <a href="https://paypal.me" target="_blank" rel="noopener noreferrer"><strong>Support via PayPal</strong></a>
 </p>
