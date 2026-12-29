@@ -113,6 +113,6 @@ Source: FOSS Browser Advanced Isolation & Multi-Session mission and approved SHS
 | Document known WebView limitations | WORKS | Architecture documents process, provider, routing and encryption constraints. |
 | Performance and memory analysis | MISSING | No device measurements yet. |
 | Update build configuration as needed | UNVERIFIED | Check SDK 37, JDK 21 and dependencies during build. |
-| Compile debug APK and resolve errors before advancing | BROKEN | `:app:testDebugUnitTest :app:assembleDebug` blocked before compilation fetching Android Gradle Plugin 9.3.3. Session sources compiled separately against API 37; four proxy tests passed on the host, not on a device. |
+| Compile debug APK and resolve errors before advancing | BROKEN | **APK BROKEN** — Gradle daemon dies under memory pressure (reported build failure). An earlier attempt also failed to fetch Android Gradle Plugin 9.3.3. No verified APK, install or launch. Host tests do not establish Android build success. |
 | Final MISSION-REPORT.md with checklist evidence | MISSING | Only after all deliverables are verified. |
 | Clean committed tree and MISSION-DONE marker | MISSING | Final gate only; do not publish APK or release without separate approval. |

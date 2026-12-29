@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">Privacy Dashboard</string>
+    <string name="dashboard_route">Current route</string>
+    <string name="dashboard_route_unknown">Unknown — the browser does not verify which route your traffic takes.</string>
+    <string name="dashboard_proxy">Session proxy</string>
+    <string name="dashboard_proxy_loading">Reading saved setting…</string>
+    <string name="dashboard_proxy_legacy">No named session. No session proxy is configured.</string>
+    <string name="dashboard_proxy_none">No proxy saved for this session.</string>
+    <string name="dashboard_proxy_http">HTTP proxy saved. The browser does not apply this setting.</string>
+    <string name="dashboard_proxy_socks5">SOCKS5 proxy saved. The browser does not apply this setting.</string>
+    <string name="dashboard_proxy_restart">Unknown — restart the browser to finish switching sessions.</string>
+    <string name="dashboard_proxy_unknown">Unknown — could not read the saved proxy setting.</string>
+    <string name="dashboard_tor">Tor</string>
+    <string name="dashboard_tor_unknown">Unknown — the browser does not check whether traffic goes through Tor.</string>
+    <string name="dashboard_trackers">Trackers blocked</string>
+    <string name="dashboard_trackers_unavailable">Unavailable — the browser does not count blocked trackers.</string>
+
+    <style name="PrivacyDashboardHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+    </style>
+
+    <style name="PrivacyDashboardStatus">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/spacing_xsmall</item>
+        <item name="android:layout_marginBottom">@dimen/spacing_xlarge</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+</resources>
