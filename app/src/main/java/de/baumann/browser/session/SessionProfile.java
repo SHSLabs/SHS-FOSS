@@ -9,6 +9,7 @@ public final class SessionProfile {
     private final String dataDirName;
     private final long createdAt;
     private final Optional<ProxySettings> proxySettings;
+    private final PrivacySettings privacySettings;
 
     public SessionProfile(String id, String name, String dataDirName, long createdAt) {
         this(id, name, dataDirName, createdAt, Optional.empty());
@@ -16,11 +17,17 @@ public final class SessionProfile {
 
     public SessionProfile(String id, String name, String dataDirName, long createdAt,
                           Optional<ProxySettings> proxySettings) {
+        this(id, name, dataDirName, createdAt, proxySettings, PrivacySettings.INHERIT);
+    }
+
+    SessionProfile(String id, String name, String dataDirName, long createdAt,
+                   Optional<ProxySettings> proxySettings, PrivacySettings privacySettings) {
         this.id = id;
         this.name = name;
         this.dataDirName = dataDirName;
         this.createdAt = createdAt;
         this.proxySettings = Objects.requireNonNull(proxySettings, "proxySettings");
+        this.privacySettings = Objects.requireNonNull(privacySettings, "privacySettings");
     }
 
     public String getId() {
@@ -44,11 +51,19 @@ public final class SessionProfile {
         return proxySettings;
     }
 
+    public PrivacySettings getPrivacySettings() {
+        return privacySettings;
+    }
+
+    SessionProfile withPrivacySettings(PrivacySettings settings) {
+        return new SessionProfile(id, name, dataDirName, createdAt, proxySettings, settings);
+    }
+
     SessionProfile withName(String name) {
-        return new SessionProfile(id, name, dataDirName, createdAt, proxySettings);
+        return new SessionProfile(id, name, dataDirName, createdAt, proxySettings, privacySettings);
     }
 
     SessionProfile withProxySettings(Optional<ProxySettings> settings) {
-        return new SessionProfile(id, name, dataDirName, createdAt, settings);
+        return new SessionProfile(id, name, dataDirName, createdAt, settings, privacySettings);
     }
 }

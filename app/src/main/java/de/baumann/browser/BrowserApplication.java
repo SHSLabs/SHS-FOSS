@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import de.baumann.browser.session.PrivacySettings;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
 import de.baumann.browser.session.SessionProfile;
@@ -43,6 +44,11 @@ public final class BrowserApplication extends Application {
 
     public boolean usesLegacyDirectory() {
         return boundProfile == null;
+    }
+
+    /** Use the same startup snapshot as the WebView directory, even while a switch is pending. */
+    public PrivacySettings boundPrivacySettings() {
+        return boundProfile == null ? PrivacySettings.INHERIT : boundProfile.getPrivacySettings();
     }
 
     public boolean isRestartRequired() {

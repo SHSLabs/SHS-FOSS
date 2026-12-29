@@ -53,7 +53,7 @@ public final class SessionStore {
                         throw new IOException("Invalid session fields");
                     }
                     profiles.add(new SessionProfile(id, name, dir, ((Number) createdAt).longValue(),
-                            readProxy(entry)));
+                            readProxy(entry), readPrivacy(entry)));
                 }
             } catch (NoSuchFileException e) {
                 // The registry is created on the first save.
@@ -80,6 +80,18 @@ public final class SessionStore {
             // Do not include untrusted endpoint data in diagnostics.
             throw new IOException("Invalid session proxy settings");
         }
+    }
+
+    private static PrivacySettings readPrivacy(JSONObject entry) throws IOException {
+        if (!entry.has("privacy")) return PrivacySettings.INHERIT;
+        // Never silently coerce malformed flags or discard an unrecognized restriction on save.
+        if (!(entry.opt("privacy") instanceof JSONObject privacy) || privacy.length() != 3
+                || !(privacy.opt("blockTrackers") instanceof Boolean trackers)
+                || !(privacy.opt("reduceFingerprinting") instanceof Boolean fingerprint)
+                || !(privacy.opt("restrictWebRtc") instanceof Boolean webRtc)) {
+            throw new IOException("Invalid session privacy settings");
+        }
+        return new PrivacySettings(trackers, fingerprint, webRtc);
     }
 
     private static void validate(List<SessionProfile> profiles) throws IOException {
@@ -116,6 +128,13 @@ public final class SessionStore {
                                 .put("type", proxy.type().name())
                                 .put("host", proxy.host())
                                 .put("port", proxy.port()));
+                    }
+                    PrivacySettings privacy = profile.getPrivacySettings();
+                    if (!privacy.equals(PrivacySettings.INHERIT)) {
+                        entry.put("privacy", new JSONObject()
+                                .put("blockTrackers", privacy.blockTrackers())
+                                .put("reduceFingerprinting", privacy.reduceFingerprinting())
+                                .put("restrictWebRtc", privacy.restrictWebRtc()));
                     }
                     entries.put(entry);
                 }
@@ -165,6 +184,11 @@ public final class SessionStore {
 
     public void clearProxySettings(String id) throws IOException {
         update(id, profile -> profile.withProxySettings(Optional.empty()));
+    }
+
+    /** Applied at the next process binding. Pass PrivacySettings.INHERIT to remove session rules. */
+    public void setPrivacySettings(String id, PrivacySettings settings) throws IOException {
+        update(id, profile -> profile.withPrivacySettings(settings));
     }
 
     private void update(String id, UnaryOperator<SessionProfile> change) throws IOException {
