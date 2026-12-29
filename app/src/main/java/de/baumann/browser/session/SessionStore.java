@@ -1,0 +1,125 @@
+package de.baumann.browser.session;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/** Session metadata owned by the coordinator process. Call off the main thread. */
+public final class SessionStore {
+    private static final Object LOCK = new Object();
+    private static final Pattern SAFE_KEY = Pattern.compile("[a-zA-Z0-9_-]+");
+    private final Path file;
+
+    public SessionStore(Context context) {
+        file = context.getFilesDir().toPath().resolve("sessions.json");
+    }
+
+    public List<SessionProfile> load() throws IOException {
+        synchronized (LOCK) {
+            List<SessionProfile> profiles = new ArrayList<>();
+            try {
+                String json = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                JSONArray entries = new JSONArray(json);
+                for (int i = 0; i < entries.length(); i++) {
+                    JSONObject entry = entries.getJSONObject(i);
+                    Object createdAt = entry.get("createdAt");
+                    if (!(entry.get("id") instanceof String id)
+                            || !(entry.get("name") instanceof String name)
+                            || !(entry.get("dataDirName") instanceof String dir)
+                            || !(createdAt instanceof Long || createdAt instanceof Integer)) {
+                        throw new IOException("Invalid session fields");
+                    }
+                    profiles.add(new SessionProfile(id, name, dir, ((Number) createdAt).longValue()));
+                }
+            } catch (NoSuchFileException e) {
+                // The registry is created on the first save.
+            } catch (JSONException e) {
+                throw new IOException("Invalid session registry", e);
+            }
+            validate(profiles);
+            return profiles;
+        }
+    }
+
+    private static void validate(List<SessionProfile> profiles) throws IOException {
+        Set<String> ids = new HashSet<>();
+        Set<String> directories = new HashSet<>();
+        for (SessionProfile profile : profiles) {
+            String id = Objects.requireNonNull(profile.getId(), "id");
+            String dir = Objects.requireNonNull(profile.getDataDirName(), "dataDirName");
+            if (!SAFE_KEY.matcher(id).matches() || !SAFE_KEY.matcher(dir).matches()
+                    || !ids.add(id) || !directories.add(dir)) {
+                throw new IOException("Invalid or duplicate session ID or directory");
+            }
+            if (Objects.requireNonNull(profile.getName(), "name").trim().isEmpty()) {
+                throw new IOException("Empty session name");
+            }
+        }
+    }
+
+    public void save(List<SessionProfile> profiles) throws IOException {
+        synchronized (LOCK) {
+            List<SessionProfile> snapshot = new ArrayList<>(profiles);
+            validate(snapshot);
+            JSONArray entries = new JSONArray();
+            try {
+                for (SessionProfile profile : snapshot) {
+                    entries.put(new JSONObject()
+                            .put("id", profile.getId())
+                            .put("name", profile.getName())
+                            .put("dataDirName", profile.getDataDirName())
+                            .put("createdAt", profile.getCreatedAt()));
+                }
+            } catch (JSONException e) {
+                throw new IOException("Cannot encode session registry", e);
+            }
+
+            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+            try {
+                Files.write(temp, entries.toString().getBytes(StandardCharsets.UTF_8));
+                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        }
+    }
+
+    public SessionProfile create(String name) throws IOException {
+        synchronized (LOCK) {
+            List<SessionProfile> profiles = load();
+            String id = UUID.randomUUID().toString();
+            SessionProfile profile = new SessionProfile(id, name, "session_" + id, System.currentTimeMillis());
+            profiles.add(profile);
+            save(profiles);
+            return profile;
+        }
+    }
+
+    /** Removes only the profile record, not the browser data directory. */
+    public boolean delete(String id) throws IOException {
+        synchronized (LOCK) {
+            List<SessionProfile> profiles = load();
+            if (!profiles.removeIf(profile -> profile.getId().equals(id))) {
+                return false;
+            }
+            save(profiles);
+            return true;
+        }
+    }
+}
