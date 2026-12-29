@@ -25,8 +25,12 @@ public final class SessionManager {
     private final Path enrollmentFile;
 
     public SessionManager(Context context) {
-        store = new SessionStore(context);
-        activeFile = context.getNoBackupFilesDir().toPath().resolve("active-session");
+        this(new SessionStore(context), context.getNoBackupFilesDir().toPath());
+    }
+
+    SessionManager(SessionStore store, Path noBackupDir) {
+        this.store = store;
+        activeFile = noBackupDir.resolve("active-session");
         enrollmentFile = activeFile.resolveSibling("enrolling-session");
     }
 

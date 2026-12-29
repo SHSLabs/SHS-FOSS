@@ -1,0 +1,187 @@
+package de.baumann.browser.session;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import de.baumann.browser.session.SessionManager.State;
+
+import static de.baumann.browser.session.PrivacySettings.INHERIT;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+/** Coordinator storage invariants, not a sandbox for callers with access to SessionStore. */
+public class SessionIsolationTest {
+    @Rule public final TemporaryFolder files = new TemporaryFolder();
+
+    private static final ProxySettings PROXY_A = new ProxySettings(ProxySettings.Type.HTTP, "a.example", 8080);
+    private static final ProxySettings PROXY_B = new ProxySettings(ProxySettings.Type.SOCKS5, "b.example", 1080);
+    private static final PrivacySettings RULES_A = new PrivacySettings(true, false, true);
+    private static final PrivacySettings RULES_B = new PrivacySettings(false, true, false);
+    private static final List<String> TABS_A = List.of("https://site.example/a1", "https://site.example/a2");
+    private static final List<String> TABS_B = List.of("https://site.example/b1", "https://site.example/b2");
+
+    private Path filesDir;
+    private Path noBackupDir;
+    private SessionStore store;
+    private SessionManager manager;
+    private SessionProfile a;
+    private SessionProfile b;
+
+    @Before
+    public void enrollTwoSessionsWithTheSameLabel() throws IOException {
+        filesDir = files.newFolder("files").toPath();
+        noBackupDir = files.newFolder("no-backup").toPath();
+        store = new SessionStore(filesDir);
+        manager = new SessionManager(store, noBackupDir);
+        manager.createFirstSession("Same");
+        a = manager.profileForStartup().orElseThrow();
+        b = store.create("Same");
+        store.setProxySettings(a.getId(), PROXY_A);
+        store.setPrivacySettings(a.getId(), RULES_A);
+        store.setProxySettings(b.getId(), PROXY_B);
+        store.setPrivacySettings(b.getId(), RULES_B);
+    }
+
+    private SessionManager reopen() {
+        return new SessionManager(new SessionStore(filesDir), noBackupDir);
+    }
+
+    private static void assertProfile(SessionProfile actual, SessionProfile identity, String name,
+                                      Optional<ProxySettings> proxy, PrivacySettings rules) {
+        assertEquals(identity.getId(), actual.getId());
+        assertEquals(identity.getDataDirName(), actual.getDataDirName());
+        assertEquals(identity.getCreatedAt(), actual.getCreatedAt());
+        assertEquals(name, actual.getName());
+        assertEquals(proxy, actual.getProxySettings());
+        assertEquals(rules, actual.getPrivacySettings());
+    }
+
+    @Test
+    public void editsToAStayWithItsIdentityAcrossReopenAndSwitch() throws IOException {
+        assertNotEquals(a.getId(), b.getId());
+        assertNotEquals(a.getDataDirName(), b.getDataDirName());
+        SessionProfile bound = reopen().profileForStartup().orElseThrow();
+        assertProfile(bound, a, "Same", Optional.of(PROXY_A), RULES_A);
+
+        store.rename(a.getId(), "Renamed");
+        store.clearProxySettings(a.getId());
+        store.setPrivacySettings(a.getId(), INHERIT);
+        assertProfile(bound, a, "Same", Optional.of(PROXY_A), RULES_A);
+        assertProfile(reopen().profileForStartup().orElseThrow(), a, "Renamed", Optional.empty(), INHERIT);
+        manager.switchTo(b.getId());
+        assertProfile(reopen().profileForStartup().orElseThrow(), b, "Same", Optional.of(PROXY_B), RULES_B);
+        assertProfile(manager.switchTo(a.getId()).profile(), a, "Renamed", Optional.empty(), INHERIT);
+    }
+
+    @Test
+    public void duplicateIdsOrDirectoriesCannotReplaceTheRegistry() throws IOException {
+        Path registry = filesDir.resolve("sessions.json");
+        byte[] original = Files.readAllBytes(registry);
+        SessionProfile sameId = new SessionProfile(a.getId(), "Other", b.getDataDirName(), 1);
+        SessionProfile sameDir = new SessionProfile(b.getId(), "Other", a.getDataDirName(), 1);
+        for (SessionProfile duplicate : List.of(sameId, sameDir)) {
+            assertThrows(IOException.class, () -> store.save(List.of(a, duplicate)));
+            assertArrayEquals(original, Files.readAllBytes(registry));
+        }
+    }
+
+    private static void assertTabs(State actual, SessionProfile owner, List<String> urls, int index) {
+        assertEquals(owner.getId(), actual.profile().getId());
+        assertEquals(owner.getDataDirName(), actual.profile().getDataDirName());
+        assertEquals(urls, actual.urls());
+        assertEquals(index, actual.activeIndex());
+    }
+
+    @Test
+    public void onlySelectedUrlsAndIndexReturnAfterSwitchAndReopen() throws IOException {
+        List<String> liveTabs = new ArrayList<>(TABS_A);
+        State outgoing = new State(a, liveTabs, 1);
+        liveTabs.clear();
+        assertThrows(UnsupportedOperationException.class, () -> outgoing.urls().clear());
+        assertTabs(manager.switchTo(b.getId(), outgoing), b, List.of(), 0);
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, List.of(), 0);
+
+        State restored = manager.switchTo(a.getId(), new State(b, TABS_B, 0));
+        assertTabs(restored, a, TABS_A, 1);
+        assertTabs(reopen().restoreTabs().orElseThrow(), a, TABS_A, 1);
+        manager.saveTabs(new State(a, List.of(), 0));
+        assertTabs(reopen().restoreTabs().orElseThrow(), a, List.of(), 0);
+        assertTabs(manager.switchTo(b.getId()), b, TABS_B, 0);
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+    }
+
+    private void saveBothAndSelectB() throws IOException {
+        manager.switchTo(b.getId(), new State(a, TABS_A, 1));
+        manager.saveTabs(new State(b, TABS_B, 0));
+    }
+
+    @Test
+    public void staleAndMismatchedWritesCannotChangeEitherSnapshotOrSelection() throws IOException {
+        SessionManager stale = reopen();
+        State lateA = new State(stale.profileForStartup().orElseThrow(), List.of(), 0);
+        saveBothAndSelectB();
+        assertThrows(IllegalStateException.class, () -> stale.saveTabs(lateA));
+        assertThrows(IllegalStateException.class, () -> stale.switchTo(a.getId(), lateA));
+        SessionProfile mixed = new SessionProfile(b.getId(), "Same", a.getDataDirName(), b.getCreatedAt());
+        assertThrows(IllegalStateException.class, () -> manager.saveTabs(new State(mixed, TABS_A, 1)));
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+        assertTabs(manager.switchTo(a.getId()), a, TABS_A, 1);
+    }
+
+    @Test
+    public void unreadableTargetDoesNotCommitSwitchOrSubstituteCurrentTabs() throws IOException {
+        saveBothAndSelectB();
+        Files.writeString(noBackupDir.resolve("tabs-" + a.getId() + ".json"), "{");
+        assertThrows(IOException.class, () -> manager.switchTo(a.getId()));
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+    }
+
+    @Test
+    public void missingOrUnknownSelectionNeverDefaultsToAnotherProfile() throws IOException {
+        saveBothAndSelectB();
+        Path active = noBackupDir.resolve("active-session");
+        Files.delete(active);
+        assertThrows(IOException.class, () -> reopen().profileForStartup());
+        assertTrue(reopen().restoreTabs().isEmpty());
+        Files.writeString(active, "unknown");
+        assertThrows(IOException.class, () -> reopen().profileForStartup());
+        assertTrue(reopen().restoreTabs().isEmpty());
+        assertThrows(IllegalStateException.class, () -> manager.saveTabs(new State(a, List.of(), 0)));
+    }
+
+    @Test
+    public void deletingInactiveALeavesBIntactAndSameNameDoesNotReviveA() throws IOException {
+        saveBothAndSelectB();
+        assertThrows(IllegalStateException.class, () -> manager.deleteInactive(b.getId()));
+        manager.deleteInactive(a.getId());
+        List<SessionProfile> survivors = new SessionStore(filesDir).load();
+        assertEquals(1, survivors.size());
+        assertProfile(survivors.get(0), b, "Same", Optional.of(PROXY_B), RULES_B);
+        assertThrows(IllegalArgumentException.class, () -> manager.switchTo(a.getId()));
+        assertThrows(IllegalArgumentException.class, () -> store.rename(a.getId(), "Deleted"));
+        assertThrows(IllegalArgumentException.class, () -> store.setProxySettings(a.getId(), PROXY_A));
+        assertThrows(IllegalArgumentException.class, () -> store.setPrivacySettings(a.getId(), RULES_A));
+        assertThrows(IllegalStateException.class, () -> manager.saveTabs(new State(a, List.of(), 0)));
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+
+        SessionProfile replacement = store.create("Same");
+        assertNotEquals(a.getId(), replacement.getId());
+        assertNotEquals(a.getDataDirName(), replacement.getDataDirName());
+        assertTabs(manager.switchTo(replacement.getId()), replacement, List.of(), 0);
+        assertProfile(reopen().profileForStartup().orElseThrow(), replacement, "Same", Optional.empty(), INHERIT);
+        assertTabs(manager.switchTo(b.getId()), b, TABS_B, 0);
+        assertProfile(reopen().profileForStartup().orElseThrow(), b, "Same", Optional.of(PROXY_B), RULES_B);
+    }
+}
