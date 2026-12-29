@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 
 /** Coordinator storage invariants, not a sandbox for callers with access to SessionStore. */
 public class SessionIsolationTest {
+    private final TestKeys keys = new TestKeys();
     @Rule public final TemporaryFolder files = new TemporaryFolder();
 
     private static final ProxySettings PROXY_A = new ProxySettings(ProxySettings.Type.HTTP, "a.example", 8080);
@@ -43,8 +44,8 @@ public class SessionIsolationTest {
     public void enrollTwoSessionsWithTheSameLabel() throws IOException {
         filesDir = files.newFolder("files").toPath();
         noBackupDir = files.newFolder("no-backup").toPath();
-        store = new SessionStore(filesDir);
-        manager = new SessionManager(store, noBackupDir);
+        store = new SessionStore(filesDir, noBackupDir, keys);
+        manager = new SessionManager(store);
         manager.createFirstSession("Same");
         a = manager.profileForStartup().orElseThrow();
         b = store.create("Same");
@@ -55,7 +56,7 @@ public class SessionIsolationTest {
     }
 
     private SessionManager reopen() {
-        return new SessionManager(new SessionStore(filesDir), noBackupDir);
+        return new SessionManager(new SessionStore(filesDir, noBackupDir, keys));
     }
 
     private static void assertProfile(SessionProfile actual, SessionProfile identity, String name,
@@ -87,12 +88,12 @@ public class SessionIsolationTest {
 
     @Test
     public void duplicateIdsOrDirectoriesCannotReplaceTheRegistry() throws IOException {
-        Path registry = filesDir.resolve("sessions.json");
+        Path registry = noBackupDir.resolve("sessions.enc");
         byte[] original = Files.readAllBytes(registry);
         SessionProfile sameId = new SessionProfile(a.getId(), "Other", b.getDataDirName(), 1);
         SessionProfile sameDir = new SessionProfile(b.getId(), "Other", a.getDataDirName(), 1);
         for (SessionProfile duplicate : List.of(sameId, sameDir)) {
-            assertThrows(IOException.class, () -> store.save(List.of(a, duplicate)));
+            assertThrows(IOException.class, () -> store.add(duplicate));
             assertArrayEquals(original, Files.readAllBytes(registry));
         }
     }
@@ -143,7 +144,7 @@ public class SessionIsolationTest {
     @Test
     public void unreadableTargetDoesNotCommitSwitchOrSubstituteCurrentTabs() throws IOException {
         saveBothAndSelectB();
-        Files.writeString(noBackupDir.resolve("tabs-" + a.getId() + ".json"), "{");
+        Files.writeString(noBackupDir.resolve("tabs-" + a.getId() + ".enc"), "{");
         assertThrows(IOException.class, () -> manager.switchTo(a.getId()));
         assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
     }
@@ -151,11 +152,13 @@ public class SessionIsolationTest {
     @Test
     public void missingOrUnknownSelectionNeverDefaultsToAnotherProfile() throws IOException {
         saveBothAndSelectB();
-        Path active = noBackupDir.resolve("active-session");
-        Files.delete(active);
+        SessionArchive.Registry registry = store.archive.read();
+        registry.active = null;
+        store.archive.write(registry);
         assertThrows(IOException.class, () -> reopen().profileForStartup());
         assertTrue(reopen().restoreTabs().isEmpty());
-        Files.writeString(active, "unknown");
+        registry.active = "unknown";
+        store.archive.write(registry);
         assertThrows(IOException.class, () -> reopen().profileForStartup());
         assertTrue(reopen().restoreTabs().isEmpty());
         assertThrows(IllegalStateException.class, () -> manager.saveTabs(new State(a, List.of(), 0)));
@@ -166,7 +169,7 @@ public class SessionIsolationTest {
         saveBothAndSelectB();
         assertThrows(IllegalStateException.class, () -> manager.deleteInactive(b.getId()));
         manager.deleteInactive(a.getId());
-        List<SessionProfile> survivors = new SessionStore(filesDir).load();
+        List<SessionProfile> survivors = new SessionStore(filesDir, noBackupDir, keys).load();
         assertEquals(1, survivors.size());
         assertProfile(survivors.get(0), b, "Same", Optional.of(PROXY_B), RULES_B);
         assertThrows(IllegalArgumentException.class, () -> manager.switchTo(a.getId()));

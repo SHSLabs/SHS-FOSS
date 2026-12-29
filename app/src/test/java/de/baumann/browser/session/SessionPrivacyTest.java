@@ -19,6 +19,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class SessionPrivacyTest {
+    private final TestKeys keys = new TestKeys();
     @Rule public final TemporaryFolder files = new TemporaryFolder();
 
     @Test
@@ -27,7 +28,7 @@ public class SessionPrivacyTest {
         Files.writeString(root.resolve("sessions.json"), """
                 [{"id":"old","name":"Legacy","dataDirName":"session_old","createdAt":1}]
                 """);
-        SessionStore store = new SessionStore(root);
+        SessionStore store = new SessionStore(root, root, keys);
         assertEquals(INHERIT, store.load().get(0).getPrivacySettings());
         assertEquals(INHERIT, store.create("New").getPrivacySettings());
         assertEquals(new PrivacySettings(true, true, true), INHERIT.withSiteRules(true, true));
@@ -56,7 +57,7 @@ public class SessionPrivacyTest {
     @Test
     public void restrictionsFollowSessionIdAndSurviveProxyAndNameEdits() throws Exception {
         Path root = files.getRoot().toPath();
-        SessionStore store = new SessionStore(root);
+        SessionStore store = new SessionStore(root, root, keys);
         SessionProfile first = store.create("Same");
         String a = first.getId();
         String b = store.create("Same").getId();
@@ -68,7 +69,7 @@ public class SessionPrivacyTest {
         store.setPrivacySettings(b, two);
         store.rename(a, "Renamed");
         assertEquals(INHERIT, first.getPrivacySettings()); // A bound snapshot must not change.
-        SessionStore reopened = new SessionStore(root);
+        SessionStore reopened = new SessionStore(root, root, keys);
         List<SessionProfile> profiles = reopened.load();
         assertEquals(one, profiles.get(0).getPrivacySettings());
         assertEquals(two, profiles.get(1).getPrivacySettings());
@@ -85,10 +86,11 @@ public class SessionPrivacyTest {
     public void malformedFlagsCannotSilentlyRemoveRestrictions() throws Exception {
         Path root = files.getRoot().toPath();
         Path file = root.resolve("sessions.json");
-        SessionStore store = new SessionStore(root);
-        String id = store.create("Session").getId();
-        store.setPrivacySettings(id, new PrivacySettings(true, true, true));
-        JSONArray profiles = new JSONArray(Files.readString(file));
+        SessionStore store = new SessionStore(root, root, keys);
+        String id = "old";
+        JSONArray profiles = new JSONArray().put(SessionJson.encode(
+                new SessionProfile(id, "Session", "session_old", 1)
+                        .withPrivacySettings(new PrivacySettings(true, true, true))));
         JSONObject entry = profiles.getJSONObject(0);
         String valid = entry.getJSONObject("privacy").toString();
         for (Object bad : List.of(JSONObject.NULL, "", new JSONObject(),

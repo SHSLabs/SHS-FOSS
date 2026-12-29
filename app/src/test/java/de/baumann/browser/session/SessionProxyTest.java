@@ -19,6 +19,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 
 public class SessionProxyTest {
+    private final TestKeys keys = new TestKeys();
     @Rule public final TemporaryFolder files = new TemporaryFolder();
 
     private static final ProxySettings SOCKS = new ProxySettings(SOCKS5, "127.0.0.1", 1080);
@@ -30,7 +31,7 @@ public class SessionProxyTest {
         Files.writeString(root.resolve("sessions.json"), """
                 [{"id":"old","name":"Legacy","dataDirName":"session_old","createdAt":1}]
                 """);
-        SessionStore store = new SessionStore(root);
+        SessionStore store = new SessionStore(root, root, keys);
         assertEquals(Optional.empty(), store.load().get(0).getProxySettings());
         store.setProxySettings("old", SOCKS);
         assertEquals(Optional.of(SOCKS), store.load().get(0).getProxySettings());
@@ -40,14 +41,14 @@ public class SessionProxyTest {
     @Test
     public void settingsFollowIdentityAcrossRenameReopenClearAndDelete() throws Exception {
         Path root = files.getRoot().toPath();
-        SessionStore store = new SessionStore(root);
+        SessionStore store = new SessionStore(root, root, keys);
         SessionProfile a = store.create("Same");
         SessionProfile b = store.create("Same");
         store.setProxySettings(a.getId(), SOCKS);
         store.setProxySettings(b.getId(), WEB);
         store.rename(a.getId(), "Renamed");
 
-        SessionStore reopened = new SessionStore(root);
+        SessionStore reopened = new SessionStore(root, root, keys);
         List<SessionProfile> profiles = reopened.load();
         SessionProfile renamed = profiles.get(0);
         assertEquals(a.getId(), renamed.getId());
@@ -60,7 +61,7 @@ public class SessionProxyTest {
 
         reopened.clearProxySettings(a.getId());
         assertEquals(Optional.empty(), store.load().get(0).getProxySettings());
-        assertFalse(Files.readString(root.resolve("sessions.json")).contains(SOCKS.host()));
+        assertFalse(Files.exists(root.resolve("sessions.json")));
         store.delete(a.getId());
         assertThrows(IllegalArgumentException.class, () -> store.setProxySettings(a.getId(), SOCKS));
         assertEquals(Optional.of(WEB), reopened.load().get(0).getProxySettings());
@@ -85,10 +86,10 @@ public class SessionProxyTest {
     public void malformedProxyStopsUpdatesWithoutClearingOrRewritingRegistry() throws Exception {
         Path root = files.getRoot().toPath();
         Path file = root.resolve("sessions.json");
-        SessionStore store = new SessionStore(root);
-        String id = store.create("A").getId();
-        store.setProxySettings(id, WEB);
-        JSONArray entries = new JSONArray(Files.readString(file));
+        SessionStore store = new SessionStore(root, root, keys);
+        String id = "old";
+        JSONArray entries = new JSONArray().put(SessionJson.encode(
+                new SessionProfile(id, "A", "session_old", 1, Optional.of(WEB))));
         JSONObject entry = entries.getJSONObject(0);
         String proxy = entry.getJSONObject("proxy").toString();
         for (Object invalid : List.of(JSONObject.NULL, "", new JSONObject(),
