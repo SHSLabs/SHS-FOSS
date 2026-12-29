@@ -1,4 +1,4 @@
-<b>FOSS Browser</b> is a lightweight, privacy-focused Android browser built on the Android WebView component. It combines granular per-site privacy controls, a hardened Reader & Overview mode, background media playback, and effortless one-handed navigation—without the bloat of heavy custom rendering engines.
+<b>SHS-FOSS</b> is a lightweight, privacy-focused Android browser built on the Android WebView component. It combines granular per-site privacy controls, a hardened Reader & Overview mode, background media playback, and effortless one-handed navigation—without the bloat of heavy custom rendering engines.
 
 <b>🛡 Privacy & Per-Site Control</b>
 Configure a global Standard Profile with nearly 20 privacy and content rules, and save custom rule sets for individual domains. A color-coded shield icon in the toolbar shows at a glance whether your default profile, temporary tab exceptions, or permanently saved domain rules are active.
@@ -19,7 +19,7 @@ Turn cluttered websites into a calm, fast reading interface adapted to your Mate
 Keep audio streams, podcasts, and web radio playing smoothly in the background via a lightweight native media service, even when switching apps or turning off the screen.
 
 <b>🎨 One-Handed UI & Power Tools</b>
-With Material You, FOSS Browser adapts seamlessly to your Day/Night theme and Android 12+ dynamic wallpaper colors—with all controls placed at the bottom of your screen for comfortable one-handed use.
+With Material You, SHS-FOSS adapts seamlessly to your Day/Night theme and Android 12+ dynamic wallpaper colors—with all controls placed at the bottom of your screen for comfortable one-handed use.
 • <b>Smart Toolbar & Gestures:</b> Auto-hides while scrolling and supports nearly 20 customizable actions via 4-way swipe gestures and long-press shortcuts.
 • <b>Bookmark Filters:</b> Organize large bookmark collections with color-coded custom labels and open them via long-press on the bookmark icon.
 • <b>Tab & Session Control:</b> Open external links silently in background tabs, restore sessions after reboot, keep the screen awake while reading, or enable the playful Cat Mode 😺.

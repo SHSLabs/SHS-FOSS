@@ -1,4 +1,4 @@
-<b>FOSS Browser</b> ist ein kompakter Android-Browser auf WebView-Basis, der konsequenten Datenschutz, individuelle Regeln pro Webseite, einen abgesicherten Lesemodus sowie komfortable Einhand-Bedienung vereint.
+<b>SHS-FOSS</b> ist ein kompakter Android-Browser auf WebView-Basis, der konsequenten Datenschutz, individuelle Regeln pro Webseite, einen abgesicherten Lesemodus sowie komfortable Einhand-Bedienung vereint.
 
 <b>🛡 Datenschutz & Domain-Kontrolle</b>
 Erstelle ein globales Standard-Profil mit rund 20 Schutzregeln und passe einzelne Domains individuell an. Ein farbiges Schild-Symbol in der Leiste zeigt jederzeit, ob das Standard-Profil, temporäre Tab-Ausnahmen oder dauerhafte Regeln greifen.

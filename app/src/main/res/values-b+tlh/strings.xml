@@ -10,9 +10,9 @@
     <string name="app_error_copy">ghItlh yIwIv ’ej yIlIng</string>
     <string name="app_error_save">polta’.</string>
     <string name="app_help">QaH</string>
-    <string name="app_intro_a">FOSS Browser Dalo’mo’ qatlho’!</string>
-    <string name="app_intro_b">DaH DaHotlhmeH Daq ’oH FOSS Browser WIKI’e’. De’ chID wa’DIch rur pollu’pu’. WIKI DaqDaq QaH De’mey DItu’laH.</string>
-    <string name="app_name">FOSS Browser</string>
+    <string name="app_intro_a">SHS-FOSS Dalo’mo’ qatlho’!</string>
+    <string name="app_intro_b">DaH DaHotlhmeH Daq ’oH SHS-FOSS WIKI’e’. De’ chID wa’DIch rur pollu’pu’. WIKI DaqDaq QaH De’mey DItu’laH.</string>
+    <string name="app_name">SHS-FOSS</string>
     <string name="app_ok">luq</string>
     <string name="app_permission">patvam Dalo’meH chaw’ yInob.</string>
     <string name="app_permission_notification">De’mey chu’</string>
@@ -71,7 +71,7 @@
     <string name="hint_blob">QorDu’vamDaq De’ DaSuqlaHbe’. QorDu’ chu’ Dalo’’a’?</string>
     <string name="hint_database">De’mey DaH qIlmeH mIw. yItah’a’?</string>
     <string name="toast_input_empty">vay’ yIghItlh.</string>
-    <string name="toast_quit">&quot;FOSS Browser&quot; Damev’a’?</string>
+    <string name="toast_quit">&quot;SHS-FOSS&quot; Damev’a’?</string>
     <string name="toast_quit_TAB">QorDu’ DaSoQmoH’a’?</string>
     <string name="toast_restart">choHmey lo’meH Datagha’’a’?</string>
     <string name="toast_unsecured">Daqvam HungHa’ rarwI’ (&quot;http&quot;) lo’. Hung rarwI’ (&quot;https&quot;) Dalo’’a’?</string>
@@ -95,8 +95,8 @@
     <string name="setting_menu">HIDjolev</string>
     <string name="setting_overView_onStart_title">taghDI’ yIcha’</string>
     <string name="setting_overView_onStart">taghDI’ De’ naQ yIcha’</string>
-    <string name="setting_summary_tabsReload">FOSS Browser taghDI’, QorDu’mey poS Qav yIHotlhqa’.</string>
-    <string name="setting_summary_tabsRestore">pat FOSS Browser HoHDI’, QorDu’mey yIcherqa’.</string>
+    <string name="setting_summary_tabsReload">SHS-FOSS taghDI’, QorDu’mey poS Qav yIHotlhqa’.</string>
+    <string name="setting_summary_tabsRestore">pat SHS-FOSS HoHDI’, QorDu’mey yIcherqa’.</string>
     <string name="setting_theme">buv</string>
     <string name="setting_theme_system">pat</string>
     <string name="setting_title_browser">Browser DuHmey</string>

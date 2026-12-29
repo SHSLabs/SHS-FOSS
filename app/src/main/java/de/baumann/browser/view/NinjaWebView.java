@@ -253,7 +253,7 @@ public class NinjaWebView extends WebView implements AlbumController {
     public void setProfileDefaultValues() {
         RecordAction action = new RecordAction(context);
         action.open(true);
-        action.addBookmark(new Record("FOSS Browser - WIKI", "https://codeberg.org", 0, 0));
+        action.addBookmark(new Record("SHS-FOSS - WIKI", "https://codeberg.org", 0, 0));
         action.close();
 
         sp.edit()

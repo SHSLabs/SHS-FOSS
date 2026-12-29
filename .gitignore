@@ -1,3 +1,7 @@
+# Local work and logs
+logs/
+workspace/
+
 # built application files
 # files for the dex VM
 # Java class files
