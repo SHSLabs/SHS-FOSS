@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
 
 /** Session metadata owned by the coordinator process. Call off the main thread. */
 public final class SessionStore {
-    private static final Object LOCK = new Object();
+    // Serialize registry changes with SessionManager snapshots and active-ID updates.
+    static final Object LOCK = new Object();
     private static final Pattern SAFE_KEY = Pattern.compile("[a-zA-Z0-9_-]+");
     private final Path file;
 
@@ -90,13 +91,18 @@ public final class SessionStore {
                 throw new IOException("Cannot encode session registry", e);
             }
 
-            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-            try {
-                Files.write(temp, entries.toString().getBytes(StandardCharsets.UTF_8));
-                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(temp);
-            }
+            writeAtomically(file, entries.toString());
+        }
+    }
+
+    /** Caller holds LOCK for the entire read-modify-write operation. */
+    static void writeAtomically(Path file, String content) throws IOException {
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            Files.write(temp, content.getBytes(StandardCharsets.UTF_8));
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 

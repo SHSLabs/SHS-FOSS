@@ -1,0 +1,122 @@
+package de.baumann.browser.session;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Coordinator-side session and tab state only. Call off the main thread, not to rebind a live WebView. */
+public final class SessionManager {
+    private final SessionStore store;
+    private final Path activeFile;
+
+    public SessionManager(Context context) {
+        store = new SessionStore(context);
+        activeFile = context.getNoBackupFilesDir().toPath().resolve("active-session");
+    }
+
+    /** Ordered, restorable URLs and the zero-based selection, as in BrowserActivity.saveTabs. */
+    public record State(SessionProfile profile, List<String> urls, int activeIndex) {
+        public State {
+            Objects.requireNonNull(profile, "profile");
+            urls = Collections.unmodifiableList(new ArrayList<>(urls));
+            for (String url : urls) {
+                if (url == null || url.isEmpty() || "about:blank".equals(url)) {
+                    throw new IllegalArgumentException("Expected a restorable tab URL");
+                }
+            }
+            if (activeIndex < 0 || activeIndex >= urls.size()) activeIndex = 0;
+        }
+    }
+
+    /** No implicit default session on first launch or after deletion. */
+    public Optional<State> restoreTabs() throws IOException {
+        synchronized (SessionStore.LOCK) {
+            SessionProfile active = find(activeId());
+            return active == null ? Optional.empty() : Optional.of(readTabs(active));
+        }
+    }
+
+    public State switchTo(String id) throws IOException {
+        return switchTo(id, null);
+    }
+
+    /** Save any outgoing snapshot and read the target before committing the new active ID. */
+    public State switchTo(String id, State outgoing) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            SessionProfile target = find(id);
+            if (target == null) throw new IllegalArgumentException("Unknown session");
+            if (outgoing != null) saveTabs(outgoing);
+            State restored = readTabs(target);
+            SessionStore.writeAtomically(activeFile, target.getId());
+            return restored;
+        }
+    }
+
+    public void saveTabs(State state) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            String id = state.profile().getId();
+            if (id == null || !id.equals(activeId()) || find(id) == null) {
+                throw new IllegalStateException("Session is not active");
+            }
+            try {
+                JSONObject tabs = new JSONObject().put("urls", new JSONArray(state.urls()))
+                        .put("activeIndex", state.activeIndex());
+                SessionStore.writeAtomically(tabsFile(id), tabs.toString());
+            } catch (JSONException e) {
+                throw new IOException("Cannot encode session tabs", e);
+            }
+        }
+    }
+
+    private SessionProfile find(String id) throws IOException {
+        if (id == null) return null;
+        for (SessionProfile profile : store.load()) {
+            if (profile.getId().equals(id)) return profile;
+        }
+        return null;
+    }
+
+    private String activeId() throws IOException {
+        try {
+            return new String(Files.readAllBytes(activeFile), StandardCharsets.UTF_8);
+        } catch (NoSuchFileException e) {
+            return null;
+        }
+    }
+
+    private Path tabsFile(String id) {
+        return activeFile.resolveSibling("tabs-" + id + ".json");
+    }
+
+    private State readTabs(SessionProfile profile) throws IOException {
+        try {
+            byte[] data = Files.readAllBytes(tabsFile(profile.getId()));
+            JSONObject tabs = new JSONObject(new String(data, StandardCharsets.UTF_8));
+            JSONArray entries = tabs.getJSONArray("urls");
+            List<String> urls = new ArrayList<>(entries.length());
+            for (int i = 0; i < entries.length(); i++) {
+                if (!(entries.get(i) instanceof String url)) throw new IOException("Invalid tab URL");
+                urls.add(url);
+            }
+            if (!(tabs.get("activeIndex") instanceof Integer index)) throw new IOException("Invalid tab index");
+            return new State(profile, urls, index);
+        } catch (NoSuchFileException e) {
+            return new State(profile, Collections.emptyList(), 0);
+        } catch (JSONException | IllegalArgumentException e) {
+            throw new IOException("Invalid session tabs", e);
+        }
+    }
+}
