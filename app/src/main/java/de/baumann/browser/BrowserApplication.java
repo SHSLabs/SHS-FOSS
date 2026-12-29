@@ -1,0 +1,99 @@
+package de.baumann.browser;
+
+import android.app.Application;
+import android.content.Context;
+import android.os.Build;
+import android.util.Log;
+import android.webkit.WebView;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import de.baumann.browser.session.SessionManager;
+import de.baumann.browser.session.SessionManager.State;
+import de.baumann.browser.session.SessionProfile;
+
+/** One immutable WebView directory for the lifetime of this process, including popups. */
+public final class BrowserApplication extends Application {
+    private SessionManager sessions;
+    private SessionProfile boundProfile;
+    private volatile boolean restartRequired;
+    private final ExecutorService tabWrites = Executors.newSingleThreadExecutor();
+    private State tabs;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        // Application.onCreate is too late: a content provider could initialize WebView first.
+        sessions = new SessionManager(base);
+        try {
+            boundProfile = sessions.profileForStartup().orElse(null);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot determine WebView session", e);
+        }
+        if (boundProfile == null) return; // Original, unsuffixed store before enrollment only.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            throw new IllegalStateException("Isolated sessions require Android 9 or newer");
+        }
+        // A rejected or late binding must abort startup, never retry with shared storage.
+        WebView.setDataDirectorySuffix(boundProfile.getDataDirName());
+    }
+
+    public boolean usesLegacyDirectory() {
+        return boundProfile == null;
+    }
+
+    public boolean isRestartRequired() {
+        return restartRequired;
+    }
+
+    public enum SwitchResult { ALREADY_ACTIVE, RESTART_REQUIRED }
+
+    /**
+     * Call off the UI thread after quiescing the browser. A new selection takes effect
+     * only on cold start. Never return the target URLs to the outgoing browser.
+     */
+    public synchronized SwitchResult switchSession(String id) throws IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            throw new IllegalStateException("Isolated sessions require Android 9 or newer");
+        }
+        if (restartRequired) throw new IllegalStateException("Restart pending");
+        State target = sessions.switchTo(id, tabs);
+        if (isBound(target.profile())) return SwitchResult.ALREADY_ACTIVE;
+        restartRequired = true;
+        return SwitchResult.RESTART_REQUIRED;
+    }
+
+    private boolean isBound(SessionProfile profile) {
+        return boundProfile != null && boundProfile.getId().equals(profile.getId())
+                && boundProfile.getDataDirName().equals(profile.getDataDirName());
+    }
+
+    /** Keep activity recreation independent of pending disk writes and later selections. */
+    public synchronized State sessionTabs() throws IOException {
+        if (restartRequired || usesLegacyDirectory()) throw new IOException("No bound session");
+        if (tabs == null) {
+            State restored = sessions.restoreTabs().orElseThrow(() -> new IOException("Missing session"));
+            if (!isBound(restored.profile())) throw new IOException("Session changed");
+            tabs = restored;
+        }
+        return tabs;
+    }
+
+    public synchronized void saveSessionTabs(List<String> urls, int activeIndex) {
+        if (restartRequired || usesLegacyDirectory()) return;
+        State snapshot = new State(boundProfile, urls, activeIndex);
+        tabs = snapshot;
+        tabWrites.execute(() -> {
+            // switchSession also commits the latest snapshot before changing the active ID.
+            if (restartRequired) return;
+            try {
+                sessions.saveTabs(snapshot);
+            } catch (IOException | IllegalStateException e) {
+                Log.w("BrowserApplication", "Could not save session tabs");
+            }
+        });
+    }
+}

@@ -15,17 +15,25 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import de.baumann.browser.BrowserApplication;
+
 public class DeleteUtils {
 
     public static void executeDeletion(Context context, boolean cache, boolean cookies,
                                        boolean database, boolean settings, boolean otherWebview, boolean history) {
 
+        BrowserApplication browser = (BrowserApplication) context.getApplicationContext();
+        if (browser.isRestartRequired()) return;
+        // Never guess the provider's suffixed paths or recursively clear sibling caches.
+        boolean legacy = browser.usesLegacyDirectory();
         File webviewDir = new File(context.getFilesDir().getParent(), "app_webview/Default");
 
         if (cache) {
             new WebView(context).clearCache(true);
-            deleteDir(context.getCacheDir());
-            deleteDir(context.getExternalCacheDir());
+            if (legacy) {
+                deleteDir(context.getCacheDir());
+                deleteDir(context.getExternalCacheDir());
+            }
         }
 
         if (cookies) {
@@ -76,7 +84,7 @@ public class DeleteUtils {
 
         if (database) {
             WebStorage.getInstance().deleteAllData();
-            if (webviewDir.exists()) {
+            if (legacy && webviewDir.exists()) {
                 deleteDir(new File(webviewDir, "databases"));
                 deleteDir(new File(webviewDir, "IndexedDB"));
             }
@@ -95,7 +103,7 @@ public class DeleteUtils {
             webViewDb.clearHttpAuthUsernamePassword();
             android.webkit.GeolocationPermissions.getInstance().clearAll();
 
-            if (webviewDir.exists()) {
+            if (legacy && webviewDir.exists()) {
                 deleteDir(new File(webviewDir, "Local Storage"));
                 deleteDir(new File(webviewDir, "Session Storage"));
                 deleteDir(new File(webviewDir, "blob_storage"));

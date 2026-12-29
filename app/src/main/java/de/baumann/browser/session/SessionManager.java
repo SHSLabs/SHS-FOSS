@@ -41,6 +41,17 @@ public final class SessionManager {
         }
     }
 
+    /** Read only the committed identity at process bootstrap, before any WebView API. */
+    public Optional<SessionProfile> profileForStartup() throws IOException {
+        synchronized (SessionStore.LOCK) {
+            String id = activeId();
+            if (id == null && store.load().isEmpty()) return Optional.empty();
+            SessionProfile selected = find(id);
+            if (selected == null) throw new IOException("Missing or unknown active session");
+            return Optional.of(selected);
+        }
+    }
+
     /** No implicit default session on first launch or after deletion. */
     public Optional<State> restoreTabs() throws IOException {
         synchronized (SessionStore.LOCK) {
@@ -53,7 +64,11 @@ public final class SessionManager {
         return switchTo(id, null);
     }
 
-    /** Save any outgoing snapshot and read the target before committing the new active ID. */
+    /**
+     * Commit a selection for the next process. This is a storage operation, NOT a live
+     * WebView switch. Browser callers use BrowserApplication.switchSession so the
+     * target snapshot is never handed to a process bound to the previous directory.
+     */
     public State switchTo(String id, State outgoing) throws IOException {
         synchronized (SessionStore.LOCK) {
             SessionProfile target = find(id);
@@ -68,7 +83,9 @@ public final class SessionManager {
     public void saveTabs(State state) throws IOException {
         synchronized (SessionStore.LOCK) {
             String id = state.profile().getId();
-            if (id == null || !id.equals(activeId()) || find(id) == null) {
+            SessionProfile active = find(activeId());
+            if (active == null || !active.getId().equals(id)
+                    || !active.getDataDirName().equals(state.profile().getDataDirName())) {
                 throw new IllegalStateException("Session is not active");
             }
             try {

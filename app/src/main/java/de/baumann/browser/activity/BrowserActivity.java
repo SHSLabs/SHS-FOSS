@@ -116,6 +116,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.browser.AdBlock;
 import de.baumann.browser.browser.AlbumController;
@@ -129,6 +130,7 @@ import de.baumann.browser.database.FaviconHelper;
 import de.baumann.browser.database.Record;
 import de.baumann.browser.database.RecordAction;
 import de.baumann.browser.database.RecordUnit;
+import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.unit.CustomItemsUtils;
 import de.baumann.browser.unit.HelperUtils;
 import de.baumann.browser.unit.MenuHelper;
@@ -197,6 +199,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
     // ==========================================
     private Activity activity;
     private SharedPreferences sp;
+    private BrowserApplication browser;
     private ProfileList listStandard;
     private AlbumController currentAlbumController;
     private String overViewTab;
@@ -379,7 +382,9 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
     @Override
     public void onCreate(final Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        browser = (BrowserApplication) getApplication();
+        // A restored Android view hierarchy may belong to the previous session.
+        super.onCreate(browser.usesLegacyDirectory() ? savedInstanceState : null);
 
         // 1. Basis-Initialisierungen & Themes
         activity = this;
@@ -481,9 +486,9 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
     }
 
     private void saveTabs() {
-        if (isRestoringTabs) return;
+        if (isRestoringTabs || browser.isRestartRequired()) return;
 
-        JSONArray urls = new JSONArray();
+        List<String> urls = new ArrayList<>();
         int activeIndex = 0;
 
         for (int i = 0; i < BrowserContainer.size(); i++) {
@@ -491,20 +496,29 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                 String url = ReaderUtils.stripReaderTag(webView.getAlbumUrl());
                 if (!url.isEmpty() && !"about:blank".equals(url)) {
                     if (webView == currentAlbumController) {
-                        activeIndex = urls.length();
+                        activeIndex = urls.size();
                     }
-                    urls.put(url);
+                    urls.add(url);
                 }
             }
         }
 
+        if (!browser.usesLegacyDirectory()) {
+            browser.saveSessionTabs(urls, activeIndex);
+            return;
+        }
         sp.edit()
-                .putString("saved_tab_urls", urls.toString())
+                .putString("saved_tab_urls", new JSONArray(urls).toString())
                 .putInt("saved_tab_active_index", activeIndex)
                 .apply();
     }
 
     private void clearSavedTabs() {
+        if (browser.isRestartRequired()) return;
+        if (!browser.usesLegacyDirectory()) {
+            browser.saveSessionTabs(new ArrayList<>(), 0);
+            return;
+        }
         sp.edit()
                 .remove("saved_tab_urls")
                 .remove("saved_tab_active_index")
@@ -513,12 +527,20 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
 
     private void restoreTabsIfNeeded() {
-        String rawJson = sp.getString("saved_tab_urls", null);
-        if (rawJson == null || rawJson.isEmpty()) return;
-
+        if (browser.isRestartRequired()) return;
         try {
-            JSONArray urls = new JSONArray(rawJson);
-            int activeIndex = sp.getInt("saved_tab_active_index", 0);
+            JSONArray urls;
+            int activeIndex;
+            if (browser.usesLegacyDirectory()) {
+                String rawJson = sp.getString("saved_tab_urls", null);
+                if (rawJson == null || rawJson.isEmpty()) return;
+                urls = new JSONArray(rawJson);
+                activeIndex = sp.getInt("saved_tab_active_index", 0);
+            } else {
+                SessionManager.State state = browser.sessionTabs();
+                urls = new JSONArray(state.urls());
+                activeIndex = state.activeIndex();
+            }
             if (activeIndex < 0 || activeIndex >= urls.length()) activeIndex = 0;
             String appName = getString(R.string.app_name);
 
@@ -530,10 +552,10 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                     addAlbum(appName, url, isForeground);
                 }
             }
-        } catch (JSONException ignored) {
+        } catch (JSONException | IOException e) {
+            Log.w(TAG, "Cannot restore browser tabs");
         } finally {
             isRestoringTabs = false;
-            saveTabs();
         }
     }
 
@@ -596,6 +618,10 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
     @Override
     public void onResume() {
         super.onResume();
+        if (browser.isRestartRequired()) {
+            finishAndRemoveTask();
+            return;
+        }
         if (1 == sp.getInt("restart_changed", 1)) {
             triggerRebirth(context);
         }
@@ -624,7 +650,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
     @Override
     public void onDestroy() {
         Context appContext = getApplicationContext();
-        DeleteUtils.checkAndExecuteAutoDelete(appContext);
+        if (!browser.isRestartRequired()) DeleteUtils.checkAndExecuteAutoDelete(appContext);
 
         NotificationManager nm = (NotificationManager) appContext.getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(1);
