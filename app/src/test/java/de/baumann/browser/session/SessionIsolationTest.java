@@ -17,6 +17,7 @@ import de.baumann.browser.session.SessionManager.State;
 import static de.baumann.browser.session.PrivacySettings.INHERIT;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -164,11 +165,68 @@ public class SessionIsolationTest {
         assertThrows(IllegalStateException.class, () -> manager.saveTabs(new State(a, List.of(), 0)));
     }
 
+    private Path snapshot(SessionProfile owner, String extension) {
+        return noBackupDir.resolve("tabs-" + owner.getId() + extension);
+    }
+
+    private void seedLeftovers(SessionProfile owner) throws IOException {
+        for (String suffix : List.of(".json", ".json.tmp", ".enc.tmp")) {
+            Files.writeString(snapshot(owner, suffix), "https://site.example/private");
+        }
+    }
+
+    private void assertSnapshotsRemoved(SessionProfile owner) {
+        for (String suffix : List.of(".json", ".json.tmp", ".enc", ".enc.tmp")) {
+            assertFalse(suffix, Files.exists(snapshot(owner, suffix)));
+        }
+    }
+
+    @Test
+    public void keyFailureDoesNotLeaveUrlsAndRetirementResumesOnReopen() throws IOException {
+        saveBothAndSelectB();
+        seedLeftovers(a);
+        byte[] survivor = Files.readAllBytes(snapshot(b, ".enc"));
+        keys.denyDeletion = true;
+        assertThrows(IOException.class, () -> manager.deleteInactive(a.getId()));
+        assertSnapshotsRemoved(a);
+        assertThrows(IOException.class, () -> reopen().restoreTabs());
+        keys.denyDeletion = false;
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+        assertArrayEquals(survivor, Files.readAllBytes(snapshot(b, ".enc")));
+        assertFalse(keys.entries.keySet().stream().anyMatch(k -> k.endsWith(a.getId())));
+        assertThrows(IllegalArgumentException.class, () -> manager.switchTo(a.getId()));
+    }
+
+    @Test
+    public void oneUndeletableFileDoesNotPreventOtherCleanup() throws IOException {
+        saveBothAndSelectB();
+        seedLeftovers(a);
+        Path blocked = snapshot(a, ".enc");
+        Files.delete(blocked);
+        Files.createDirectory(blocked);
+        Path child = Files.createFile(blocked.resolve("busy"));
+        assertThrows(IOException.class, () -> manager.deleteInactive(a.getId()));
+        assertFalse(Files.exists(snapshot(a, ".json")));
+        assertFalse(Files.exists(snapshot(a, ".json.tmp")));
+        assertFalse(Files.exists(snapshot(a, ".enc.tmp")));
+        Files.delete(child);
+        assertTabs(reopen().restoreTabs().orElseThrow(), b, TABS_B, 0);
+        assertSnapshotsRemoved(a);
+    }
+
     @Test
     public void deletingInactiveALeavesBIntactAndSameNameDoesNotReviveA() throws IOException {
         saveBothAndSelectB();
         assertThrows(IllegalStateException.class, () -> manager.deleteInactive(b.getId()));
+        seedLeftovers(a);
+        seedLeftovers(b);
+        byte[] survivor = Files.readAllBytes(snapshot(b, ".enc"));
         manager.deleteInactive(a.getId());
+        assertSnapshotsRemoved(a);
+        assertArrayEquals(survivor, Files.readAllBytes(snapshot(b, ".enc")));
+        for (String suffix : List.of(".json", ".json.tmp", ".enc.tmp")) {
+            assertTrue(Files.exists(snapshot(b, suffix)));
+        }
         List<SessionProfile> survivors = new SessionStore(filesDir, noBackupDir, keys).load();
         assertEquals(1, survivors.size());
         assertProfile(survivors.get(0), b, "Same", Optional.of(PROXY_B), RULES_B);

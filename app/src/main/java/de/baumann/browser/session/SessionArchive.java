@@ -183,9 +183,25 @@ final class SessionArchive {
                 || registry.profiles.stream().anyMatch(p -> p.getId().equals(id))) {
             throw new IOException("Invalid session deletion");
         }
-        cipher.revoke(id);
-        removeWithTemp(tabsFile(id));
-        removeWithTemp(directory.resolve("tabs-" + id + ".json"));
+        // A failed key revocation must not strand plaintext, and a blocked file must
+        // not prevent deletion of its siblings. Retain the marker until all succeed.
+        IOException failure = null;
+        try {
+            cipher.revoke(id);
+        } catch (IOException e) {
+            failure = e;
+        }
+        Path plaintext = directory.resolve("tabs-" + id + ".json");
+        Path encrypted = tabsFile(id);
+        for (Path path : new Path[]{plaintext, temp(plaintext), encrypted, temp(encrypted)}) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException e) {
+                if (failure == null) failure = e;
+                else failure.addSuppressed(e);
+            }
+        }
+        if (failure != null) throw failure;
         registry.retiring = null;
         write(registry); // Failure leaves an authenticated, idempotent retry on the next read.
     }
