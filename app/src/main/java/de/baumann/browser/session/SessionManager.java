@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -21,10 +22,12 @@ import java.util.Optional;
 public final class SessionManager {
     private final SessionStore store;
     private final Path activeFile;
+    private final Path enrollmentFile;
 
     public SessionManager(Context context) {
         store = new SessionStore(context);
         activeFile = context.getNoBackupFilesDir().toPath().resolve("active-session");
+        enrollmentFile = activeFile.resolveSibling("enrolling-session");
     }
 
     /** Ordered, restorable URLs and the zero-based selection, as in BrowserActivity.saveTabs. */
@@ -49,6 +52,29 @@ public final class SessionManager {
             SessionProfile selected = find(id);
             if (selected == null) throw new IOException("Missing or unknown active session");
             return Optional.of(selected);
+        }
+    }
+
+    /**
+     * Enroll from the legacy directory. Stage the exact ID before publishing the registry:
+     * process death between writes must not leave an unbootable registry with no selection.
+     * Publishing the registry commits enrollment; the next activeId() finalizes it.
+     */
+    public void createFirstSession(String name) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            if (activeId() != null || !store.load().isEmpty()) {
+                throw new IllegalStateException("Already enrolled");
+            }
+            SessionProfile first = SessionStore.newProfile(name);
+            SessionStore.writeAtomically(enrollmentFile, first.getId());
+            store.save(Collections.singletonList(first));
+        }
+    }
+
+    public void deleteInactive(String id) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            if (id.equals(activeId())) throw new IllegalStateException("Session is active");
+            if (!store.delete(id)) throw new IllegalArgumentException("Unknown session");
         }
     }
 
@@ -110,7 +136,17 @@ public final class SessionManager {
         try {
             return new String(Files.readAllBytes(activeFile), StandardCharsets.UTF_8);
         } catch (NoSuchFileException e) {
-            return null;
+            // Never infer a selection from a lone profile (e.g. a restored backup).
+            String staged;
+            try {
+                staged = new String(Files.readAllBytes(enrollmentFile), StandardCharsets.UTF_8);
+            } catch (NoSuchFileException absent) {
+                return null;
+            }
+            List<SessionProfile> profiles = store.load();
+            if (profiles.size() != 1 || !profiles.get(0).getId().equals(staged)) return null;
+            Files.move(enrollmentFile, activeFile, StandardCopyOption.ATOMIC_MOVE);
+            return staged;
         }
     }
 

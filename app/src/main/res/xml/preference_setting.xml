@@ -90,6 +90,12 @@
     <PreferenceCategory android:title="@string/setting_title_browser">
 
         <Preference
+            android:icon="@drawable/icon_tab"
+            android:key="settings_sessions"
+            android:title="@string/session_manager"
+            android:summary="@string/session_summary" />
+
+        <Preference
             android:icon="@drawable/icon_profile_standard"
             android:key="settings_profile"
             android:title="@string/setting_title_profiles_standard" />

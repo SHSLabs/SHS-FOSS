@@ -20,6 +20,30 @@
     <string name="source">Source</string>
     <string name="target">Target</string>
 
+    <!-- Session manager -->
+    <string name="session_manager">Session Manager</string>
+    <string name="session_summary">Create, switch, rename or delete browser sessions</string>
+    <string name="session_scope">Sessions separate tabs and website data. Other data, including history and settings, is still shared.</string>
+    <string name="session_loading">Loading sessions…</string>
+    <string name="session_saving">Saving changes…</string>
+    <string name="session_error">Could not complete the operation. Reload to check your sessions.</string>
+    <string name="session_reload">Reload sessions</string>
+    <string name="session_empty">No sessions yet. Create one to start with empty tabs and website data.</string>
+    <string name="session_create">Create session</string>
+    <string name="session_name">Session name</string>
+    <string name="session_invalid_name">Enter a session name</string>
+    <string name="session_first">The browser will close. Reopen it to use this session. Your original tabs and website data will remain on this device but will no longer be accessible from the browser.</string>
+    <string name="session_create_close">Create and close</string>
+    <string name="session_active">Current session · Rename</string>
+    <string name="session_actions">Switch, rename or delete</string>
+    <string name="session_numbered">%1$s (session %2$d)</string>
+    <string name="session_rename">Rename session</string>
+    <string name="session_switch">Switch session</string>
+    <string name="session_switch_message">The browser will close. Reopen it to use “%1$s”.</string>
+    <string name="session_switch_close">Switch and close</string>
+    <string name="session_delete">Delete session</string>
+    <string name="session_delete_message">Delete “%1$s” and its saved tabs? This cannot be undone. Website data will remain on the device.</string>
+
     <!-- Dialogs & Prompts -->
     <string name="app_session">… in current session?</string>
     <string name="dialog_backGround">Open links in background …</string>

@@ -141,6 +141,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".activity.SessionManagerActivity"
+            android:label="@string/session_manager"
+            android:exported="false" />
         <activity android:name="de.baumann.browser.activity.Settings_Activity" android:label="@string/setting_title_browser" android:exported="false" />
         <activity android:name="de.baumann.browser.activity.Settings_ProfileList" android:label="@string/setting_title_savedWebSites" android:exported="false" />
         <activity android:name="de.baumann.browser.activity.Settings_Backup" android:label="@string/setting_title_data" android:exported="false" />

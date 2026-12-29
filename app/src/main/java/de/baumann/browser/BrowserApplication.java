@@ -49,6 +49,13 @@ public final class BrowserApplication extends Application {
         return restartRequired;
     }
 
+    /** The first named session also requires leaving the unsuffixed WebView process. */
+    public synchronized void createFirstSession(String name) throws IOException {
+        if (!usesLegacyDirectory() || restartRequired) throw new IllegalStateException("Already enrolled");
+        sessions.createFirstSession(name);
+        restartRequired = true;
+    }
+
     public enum SwitchResult { ALREADY_ACTIVE, RESTART_REQUIRED }
 
     /**

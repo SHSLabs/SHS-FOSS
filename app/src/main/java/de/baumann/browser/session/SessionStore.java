@@ -106,14 +106,34 @@ public final class SessionStore {
         }
     }
 
+    static SessionProfile newProfile(String name) {
+        String id = UUID.randomUUID().toString();
+        return new SessionProfile(id, name, "session_" + id, System.currentTimeMillis());
+    }
+
     public SessionProfile create(String name) throws IOException {
         synchronized (LOCK) {
             List<SessionProfile> profiles = load();
-            String id = UUID.randomUUID().toString();
-            SessionProfile profile = new SessionProfile(id, name, "session_" + id, System.currentTimeMillis());
+            SessionProfile profile = newProfile(name);
             profiles.add(profile);
             save(profiles);
             return profile;
+        }
+    }
+
+    /** Only the label changes. The directory and tab snapshot remain keyed by the same identity. */
+    public void rename(String id, String name) throws IOException {
+        synchronized (LOCK) {
+            List<SessionProfile> profiles = load();
+            for (int i = 0; i < profiles.size(); i++) {
+                SessionProfile profile = profiles.get(i);
+                if (profile.getId().equals(id)) {
+                    profiles.set(i, new SessionProfile(id, name, profile.getDataDirName(), profile.getCreatedAt()));
+                    save(profiles);
+                    return;
+                }
+            }
+            throw new IllegalArgumentException("Unknown session");
         }
     }
 
