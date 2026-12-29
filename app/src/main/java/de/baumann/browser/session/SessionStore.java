@@ -16,8 +16,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /** Session metadata owned by the coordinator process. Call off the main thread. */
@@ -28,7 +30,11 @@ public final class SessionStore {
     private final Path file;
 
     public SessionStore(Context context) {
-        file = context.getFilesDir().toPath().resolve("sessions.json");
+        this(context.getFilesDir().toPath());
+    }
+
+    SessionStore(Path filesDir) {
+        file = filesDir.resolve("sessions.json");
     }
 
     public List<SessionProfile> load() throws IOException {
@@ -46,7 +52,8 @@ public final class SessionStore {
                             || !(createdAt instanceof Long || createdAt instanceof Integer)) {
                         throw new IOException("Invalid session fields");
                     }
-                    profiles.add(new SessionProfile(id, name, dir, ((Number) createdAt).longValue()));
+                    profiles.add(new SessionProfile(id, name, dir, ((Number) createdAt).longValue(),
+                            readProxy(entry)));
                 }
             } catch (NoSuchFileException e) {
                 // The registry is created on the first save.
@@ -55,6 +62,23 @@ public final class SessionStore {
             }
             validate(profiles);
             return profiles;
+        }
+    }
+
+    private static Optional<ProxySettings> readProxy(JSONObject entry) throws IOException {
+        // Only absence means unconfigured (including registries predating this field).
+        if (!entry.has("proxy")) return Optional.empty();
+        if (!(entry.opt("proxy") instanceof JSONObject proxy) || proxy.length() != 3
+                || !(proxy.opt("type") instanceof String type)
+                || !(proxy.opt("host") instanceof String host)
+                || !(proxy.opt("port") instanceof Integer port)) {
+            throw new IOException("Invalid session proxy fields");
+        }
+        try {
+            return Optional.of(new ProxySettings(ProxySettings.Type.valueOf(type), host, port));
+        } catch (IllegalArgumentException e) {
+            // Do not include untrusted endpoint data in diagnostics.
+            throw new IOException("Invalid session proxy settings");
         }
     }
 
@@ -81,11 +105,19 @@ public final class SessionStore {
             JSONArray entries = new JSONArray();
             try {
                 for (SessionProfile profile : snapshot) {
-                    entries.put(new JSONObject()
+                    JSONObject entry = new JSONObject()
                             .put("id", profile.getId())
                             .put("name", profile.getName())
                             .put("dataDirName", profile.getDataDirName())
-                            .put("createdAt", profile.getCreatedAt()));
+                            .put("createdAt", profile.getCreatedAt());
+                    if (profile.getProxySettings().isPresent()) {
+                        ProxySettings proxy = profile.getProxySettings().get();
+                        entry.put("proxy", new JSONObject()
+                                .put("type", proxy.type().name())
+                                .put("host", proxy.host())
+                                .put("port", proxy.port()));
+                    }
+                    entries.put(entry);
                 }
             } catch (JSONException e) {
                 throw new IOException("Cannot encode session registry", e);
@@ -123,12 +155,25 @@ public final class SessionStore {
 
     /** Only the label changes. The directory and tab snapshot remain keyed by the same identity. */
     public void rename(String id, String name) throws IOException {
+        update(id, profile -> profile.withName(name));
+    }
+
+    /** Stores a request for this session only. Does not apply a proxy to WebView or native traffic. */
+    public void setProxySettings(String id, ProxySettings settings) throws IOException {
+        update(id, profile -> profile.withProxySettings(Optional.of(settings)));
+    }
+
+    public void clearProxySettings(String id) throws IOException {
+        update(id, profile -> profile.withProxySettings(Optional.empty()));
+    }
+
+    private void update(String id, UnaryOperator<SessionProfile> change) throws IOException {
         synchronized (LOCK) {
             List<SessionProfile> profiles = load();
             for (int i = 0; i < profiles.size(); i++) {
                 SessionProfile profile = profiles.get(i);
                 if (profile.getId().equals(id)) {
-                    profiles.set(i, new SessionProfile(id, name, profile.getDataDirName(), profile.getCreatedAt()));
+                    profiles.set(i, change.apply(profile));
                     save(profiles);
                     return;
                 }

@@ -42,4 +42,8 @@ dependencies {
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'androidx.webkit:webkit:1.18.0'
     implementation 'androidx.documentfile:documentfile:1.1.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    // Local JVM tests need a working org.json instead of the SDK stubs.
+    testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
 }

@@ -17,6 +17,8 @@ The goal is to let you sign in to the same site with different accounts in separ
 
 The design also covers how to handle external links, downloads, backups and optional network routing without mixing session data. These controls are **planned, not shipped**. Storage separation alone would not hide an IP address or prevent fingerprinting.
 
+**Proxy settings are storage only.** A session profile can store a requested SOCKS5 or HTTP proxy (type, host and port) in the app's `sessions.json`. New and existing profiles without a proxy stay unconfigured. There is no proxy editor or credential support. Saving a setting does not route WebView pages, background requests or downloads, block direct connections, or hide your IP address.
+
 ## Architecture
 
 The Java app lives in `app/src/main`. `BrowserActivity` manages tabs and navigation, and `NinjaWebView` renders each page. WebView manages cookies and web storage, while the app uses shared preferences, SQLite databases and files for settings and browsing records.

@@ -4,6 +4,8 @@ Source: FOSS Browser Advanced Isolation & Multi-Session mission and approved SHS
 
 `WORKS` = evidence for the specific scope stated. `BROKEN` = observed failure. `MISSING` = not implemented. `UNVERIFIED` = not established. All runtime behavior without device evidence is **UNVERIFIED-ON-DEVICE**, including anything covered by host tests or a successful build. Paths below are relative to `app/src/main` unless otherwise indicated. See [architecture and risks](ARCHITECTURE-ISOLATION.md) for the audit and acceptance gates.
 
+**86 demands:** 9 `WORKS`, 1 `BROKEN`, 64 `MISSING`, 12 `UNVERIFIED`.
+
 ## Baseline and delivery order
 
 | Demand | Status | Evidence or outstanding work |
@@ -39,7 +41,7 @@ Source: FOSS Browser Advanced Isolation & Multi-Session mission and approved SHS
 | Separate site permissions and grants | MISSING | Site policies are not workspace grants. |
 | Separate downloads and metadata | MISSING | NinjaDownloadListener delegates to system DownloadManager. |
 | Separate preferences | MISSING | Default and named preferences shared across tabs. |
-| Separate proxy configuration | MISSING | No per-workspace routing store. |
+| Separate proxy configuration | WORKS | Storage only: `SessionProfile` and `SessionStore` persist an optional SOCKS5 or HTTP endpoint by session ID in `sessions.json`. [Host tests](app/src/test/java/de/baumann/browser/session/SessionProxyTest.java) cover legacy profiles, validation, rename, reopen, clear and delete. No credentials, UI or routing. |
 | Separate privacy configuration | MISSING | Site rules do not isolate workspace policy. |
 | Switch safely; restore tabs and state | MISSING | Need durable handoff, outgoing process death and stale callback rejection. |
 | Clear one workspace without touching others | MISSING | DeleteUtils uses global managers and hard-coded app_webview/Default. |
@@ -74,8 +76,8 @@ Source: FOSS Browser Advanced Isolation & Multi-Session mission and approved SHS
 | Configurable fingerprinting defenses | UNVERIFIED | TrackingUtils injection depends on provider; measure limitations. |
 | Limit WebRTC IP leaks where possible | UNVERIFIED | Need controlled ICE and network observations. |
 | DNS leak protection on supported routes | MISSING | Verify resolution path independently; document VPN requirements. |
-| SOCKS5 proxy | MISSING | Check provider support and actual egress. |
-| HTTP proxy | MISSING | Apply before traffic and verify. |
+| SOCKS5 proxy | MISSING | Only the requested endpoint is stored. No SOCKS5 routing or egress verification. |
+| HTTP proxy | MISSING | Only the requested endpoint is stored. No HTTP proxy applied to WebView or native requests. |
 | HTTPS proxy | MISSING | Verify transport to proxy, not just HTTPS destinations. |
 | Optional Tor | MISSING | Require live Tor service and route evidence. |
 | Apply proxy per workspace | MISSING | Gate first navigation, restored pages, popups and workers on route readiness. |
@@ -111,6 +113,6 @@ Source: FOSS Browser Advanced Isolation & Multi-Session mission and approved SHS
 | Document known WebView limitations | WORKS | Architecture documents process, provider, routing and encryption constraints. |
 | Performance and memory analysis | MISSING | No device measurements yet. |
 | Update build configuration as needed | UNVERIFIED | Check SDK 37, JDK 21 and dependencies during build. |
-| Compile debug APK and resolve errors before advancing | BROKEN | Prior workspace/baseline-4.log: Gradle plugin resolution blocked; rerun build. |
+| Compile debug APK and resolve errors before advancing | BROKEN | `:app:testDebugUnitTest :app:assembleDebug` blocked before compilation fetching Android Gradle Plugin 9.3.3. Session sources compiled separately against API 37; four proxy tests passed on the host, not on a device. |
 | Final MISSION-REPORT.md with checklist evidence | MISSING | Only after all deliverables are verified. |
 | Clean committed tree and MISSION-DONE marker | MISSING | Final gate only; do not publish APK or release without separate approval. |
