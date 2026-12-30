@@ -97,14 +97,27 @@ public class NinjaWebView extends WebView implements AlbumController {
 
     public NinjaWebView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        configureCredentials();
     }
 
     public NinjaWebView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        configureCredentials();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void configureCredentials() {
+        if (((BrowserApplication) getContext().getApplicationContext()).usesLegacyDirectory()) return;
+        setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        setImportantForContentCapture(IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        setSaveEnabled(false);
+        getSettings().setSavePassword(false);
+        getSettings().setSaveFormData(false);
     }
 
     public NinjaWebView(Context context) {
         super(context);
+        configureCredentials();
         sp = PreferenceManager.getDefaultSharedPreferences(context);
         String currentProfile = sp.getString("profile", "profileStandard");
         this.context = context;
@@ -173,7 +186,8 @@ public class NinjaWebView extends WebView implements AlbumController {
         webSettings.setBuiltInZoomControls(true);
         webSettings.setDisplayZoomControls(false);
         webSettings.setSupportMultipleWindows(true);
-        webSettings.setAllowFileAccess(true);
+        boolean legacy = ((BrowserApplication) getContext().getApplicationContext()).usesLegacyDirectory();
+        webSettings.setAllowFileAccess(legacy);
         webSettings.setTextZoom(Integer.parseInt(Objects.requireNonNull(sp.getString("sp_fontSize", "100"))));
         webSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
@@ -215,7 +229,7 @@ public class NinjaWebView extends WebView implements AlbumController {
             Log.i(TAG, "Error loading cookies: " + e);
         }
 
-        this.addJavascriptInterface(new WebAppInterface(context), "AndroidInterface");
+        if (legacy) addJavascriptInterface(new WebAppInterface(context), "AndroidInterface");
         profile = profileOriginal;
     }
 

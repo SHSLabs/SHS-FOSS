@@ -475,7 +475,11 @@ public class NinjaWebViewClient extends WebViewClient {
             return;
         }
 
-        // Kein view.stopLoading()! WebView pausiert die Anfrage automatisch bis handler.proceed()
+        BrowserApplication app = (BrowserApplication) activity.getApplication();
+        if (app.isSessionLocked() || app.isRestartRequired()) {
+            handler.cancel();
+            return;
+        }
 
         View dialogView = LayoutInflater.from(activity).inflate(R.layout.dialog_edit, null);
         AtomicBoolean isHandled = new AtomicBoolean(false);
@@ -485,20 +489,31 @@ public class NinjaWebViewClient extends WebViewClient {
         TextInputEditText userInput = dialogView.findViewById(R.id.editTop);
         userLayout.setHint(activity.getString(R.string.dialog_sign_in_username));
         userInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        userInput.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
 
         TextInputLayout passLayout = dialogView.findViewById(R.id.editBottomLayout);
         TextInputEditText passInput = dialogView.findViewById(R.id.editBottom);
         passLayout.setHint(activity.getString(R.string.dialog_sign_in_password));
         passLayout.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
         passInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        passInput.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
+        if (app.usesLegacyDirectory()) {
+            userInput.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+            passInput.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
+        } else {
+            dialogView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            dialogView.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+            userInput.setSaveEnabled(false);
+            passInput.setSaveEnabled(false);
+        }
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
                 .setView(dialogView)
                 .setCancelable(false)
                 .setPositiveButton(R.string.app_ok, (d, which) -> {
                     if (isHandled.compareAndSet(false, true)) {
+                        if (app.isRestartRequired() || app.isSessionLocked() || activity.isFinishing() || activity.isDestroyed()) {
+                            handler.cancel();
+                            return;
+                        }
                         String user = userInput.getText() != null ? userInput.getText().toString() : "";
                         String pass = passInput.getText() != null ? passInput.getText().toString() : "";
                         handler.proceed(user, pass);
@@ -517,6 +532,9 @@ public class NinjaWebViewClient extends WebViewClient {
         String displayUrl = view.getUrl() != null ? view.getUrl() : host;
 
         HelperUtils.setupCardView(activity, dialogView, host, displayUrl, view, message, dialog, true);
+        if (!app.usesLegacyDirectory()) {
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
         dialog.show();
         Objects.requireNonNull(dialog.getWindow()).setGravity(Gravity.BOTTOM);
     }

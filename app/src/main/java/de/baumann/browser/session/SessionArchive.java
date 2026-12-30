@@ -208,9 +208,22 @@ final class SessionArchive {
                 else failure.addSuppressed(e);
             }
         }
+        try {
+            SessionDownloads.retire(directory, id);
+        } catch (IOException e) {
+            if (failure == null) failure = e;
+            else failure.addSuppressed(e);
+        }
         if (failure != null) throw failure;
         registry.retiring = null;
         write(registry); // Failure leaves an authenticated, idempotent retry on the next read.
+    }
+
+    SessionDownloads downloads(String id) throws IOException {
+        if (id == null || !id.equals(read().active) || !SessionJson.validId(id)) {
+            throw new IllegalStateException("Session is not active");
+        }
+        return new SessionDownloads(directory, id, cipher);
     }
 
     private Path tabsFile(String id) {
@@ -277,7 +290,7 @@ final class SessionArchive {
         Files.deleteIfExists(temp(file));
     }
 
-    private static void writeAtomically(Path file, byte[] content) throws IOException {
+    static void writeAtomically(Path file, byte[] content) throws IOException {
         Path tmp = temp(file);
         try {
             Files.write(tmp, content);

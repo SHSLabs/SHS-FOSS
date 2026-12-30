@@ -60,7 +60,14 @@
     <string name="session_switch_message">The browser will close. Reopen it to use “%1$s”.</string>
     <string name="session_switch_close">Switch and close</string>
     <string name="session_delete">Delete session</string>
-    <string name="session_delete_message">Delete “%1$s” and its saved tabs? This cannot be undone. Website data will remain on the device.</string>
+    <string name="session_delete_message">Delete “%1$s”, its tabs, bookmarks, history, private downloads and saved settings? This cannot be undone. WebView website data and exported files will remain on the device.</string>
+    <string name="session_delete_pin">Target session PIN, if set</string>
+    <string name="session_download_blocked">Only small data URLs can be saved privately. Network and blob downloads are blocked in named sessions.</string>
+    <string name="session_download_save">Save to this session (up to 4 MiB)</string>
+    <string name="session_download_saved">Saved to session downloads</string>
+    <string name="session_download_empty">No downloads in this session</string>
+    <string name="session_download_export">Export a copy</string>
+    <string name="session_download_warning">Export “%1$s” outside this session? The copy will no longer be protected by the session or removed when you delete it.</string>
 
     <!-- Dialogs & Prompts -->
     <string name="app_session">… in current session?</string>

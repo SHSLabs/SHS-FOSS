@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 
 import de.baumann.browser.session.PrivacySettings;
 import de.baumann.browser.session.ProxyRouter;
+import de.baumann.browser.session.SessionDownloads;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
 import de.baumann.browser.session.SessionProfile;
@@ -126,6 +127,30 @@ public final class BrowserApplication extends Application {
         if (!usesLegacyDirectory() || restartRequired) throw new IllegalStateException("Already enrolled");
         sessions.createFirstSession(name);
         restartRequired = true;
+    }
+
+    private String downloadSession() throws IOException {
+        if (restartRequired || isSessionLocked() || usesLegacyDirectory()) throw new IOException("No bound session");
+        return boundProfile.getId();
+    }
+
+    public void saveDownload(String name, byte[] data) throws IOException {
+        sessions.saveDownload(downloadSession(), name, data);
+    }
+
+    public List<SessionDownloads.Entry> listDownloads() throws IOException {
+        return sessions.listDownloads(downloadSession());
+    }
+
+    public byte[] readDownload(SessionDownloads.Entry entry) throws IOException {
+        return sessions.readDownload(downloadSession(), entry);
+    }
+
+    public synchronized void deleteInactiveSession(String id, char[] pin) throws IOException {
+        if (restartRequired || isSessionLocked() || usesLegacyDirectory() || isCurrentSession(id)) {
+            throw new IllegalStateException("Cannot delete this session");
+        }
+        sessions.deleteInactive(id, pin);
     }
 
     public enum SwitchResult { ALREADY_ACTIVE, RESTART_REQUIRED }

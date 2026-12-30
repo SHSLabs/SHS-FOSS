@@ -154,10 +154,22 @@ public final class SessionStore {
 
     /** Never allow direct store callers to remove the selected identity. */
     void delete(String id) throws IOException {
+        delete(id, null);
+    }
+
+    void delete(String id, char[] pin) throws IOException {
         synchronized (LOCK) {
             Registry registry = archive.read();
             if (id.equals(registry.active)) throw new IllegalStateException("Session is active");
-            registry.profiles.remove(registry.indexOf(id));
+            int index = registry.indexOf(id);
+            String verifier = registry.pins.get(id);
+            if (verifier != null) {
+                SessionLock target = new SessionLock();
+                target.restoreLocked(id, verifier);
+                if (!target.verifyPin(id, pin)) throw new SecurityException("Session PIN required");
+            }
+            registry.profiles.remove(index);
+            registry.pins.remove(id);
             registry.secrets.remove(id);
             archive.retire(registry, id);
         }

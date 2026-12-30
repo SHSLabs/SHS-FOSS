@@ -60,6 +60,81 @@ public class SessionIsolationTest {
         return new SessionManager(new SessionStore(filesDir, noBackupDir, keys));
     }
 
+    @Test public void inactiveDeletionRequiresTheTargetPinAndPreservesOtherSecrets() throws IOException {
+        var first = new ProxyCredentials("first", "private-one");
+        var second = new ProxyCredentials("second", "private-two");
+        store.setProxySettings(a.getId(), PROXY_A, first);
+        store.setProxySettings(b.getId(), PROXY_A, second);
+        manager.enrollPin(a.getId(), "7391".toCharArray());
+        manager.switchTo(b.getId());
+        manager.enrollPin(b.getId(), "1357".toCharArray());
+        assertThrows(SecurityException.class, () -> reopen().deleteInactive(a.getId()));
+        assertThrows(SecurityException.class, () -> store.delete(a.getId(), "1357".toCharArray()));
+        assertThrows(IllegalStateException.class, () -> manager.deleteInactive(b.getId(), "1357".toCharArray()));
+        assertEquals(Optional.of(first), store.getProxyCredentials(a.getId()));
+        reopen().deleteInactive(a.getId(), "7391".toCharArray());
+        assertThrows(IllegalArgumentException.class, () -> store.getProxyCredentials(a.getId()));
+        assertEquals(Optional.of(second), store.getProxyCredentials(b.getId()));
+        SessionLock lock = new SessionLock();
+        assertEquals(b.getId(), reopen().profileForStartup(lock).orElseThrow().getId());
+        assertTrue(lock.isLocked(b.getId()));
+    }
+
+    @Test public void privateDownloadsFollowActiveIdentityAndRetireWithoutTouchingSurvivors() throws IOException {
+        String name = "private-invoice.txt";
+        byte[] bytes = "first confidential document".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var first = manager.saveDownload(a.getId(), name, bytes);
+        Path root = noBackupDir.resolve("downloads-" + a.getId());
+        Path file = root.resolve(first.key() + ".enc");
+        String disk = Files.readString(file, java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertFalse(disk.contains(name));
+        assertFalse(disk.contains("first confidential document"));
+        store.rename(a.getId(), "Renamed");
+        assertEquals(List.of(first), reopen().listDownloads(a.getId()));
+        assertArrayEquals(bytes, reopen().readDownload(a.getId(), first));
+        manager.switchTo(b.getId());
+        assertTrue(manager.listDownloads(b.getId()).isEmpty());
+        assertThrows(IllegalStateException.class, () -> manager.listDownloads(a.getId()));
+        assertThrows(IllegalStateException.class, () -> manager.saveDownload(a.getId(), name, bytes));
+        assertThrows(IllegalStateException.class, () -> manager.readDownload(a.getId(), first));
+        assertThrows(IOException.class, () -> manager.readDownload(b.getId(), first));
+        var second = manager.saveDownload(b.getId(), name, new byte[]{9});
+        Path survivor = noBackupDir.resolve("downloads-" + b.getId()).resolve(second.key() + ".enc");
+        byte[] original = Files.readAllBytes(survivor);
+        Files.write(root.resolve("interrupted.enc.tmp"), new byte[]{0});
+        reopen().deleteInactive(a.getId());
+        assertTrue(Files.notExists(root));
+        assertArrayEquals(original, Files.readAllBytes(survivor));
+        assertEquals(List.of(second), reopen().listDownloads(b.getId()));
+        assertArrayEquals(new byte[]{9}, manager.readDownload(b.getId(), second));
+    }
+
+    @Test public void privateDownloadsRejectExternalTransfersUnsafeNamesAndOversizeData() throws IOException {
+        assertTrue(SessionDownloads.accepts("data:text/plain,hello"));
+        for (String url : List.of("https://site.example", "http://site.example", "blob:site", "file:///a", "data:bad")) {
+            assertFalse(SessionDownloads.accepts(url));
+        }
+        for (String name : List.of("", ".", "..", "../escape", "sub/dir", "a\\b", "name\n.txt", "\u202Etxt")) {
+            assertThrows(IOException.class, () -> manager.saveDownload(a.getId(), name, new byte[]{1}));
+        }
+        assertThrows(IOException.class, () -> manager.saveDownload(a.getId(), "empty", new byte[0]));
+        assertThrows(IOException.class, () -> manager.saveDownload(a.getId(), "large", new byte[SessionDownloads.MAX_BYTES + 1]));
+        assertTrue(manager.listDownloads(a.getId()).isEmpty());
+    }
+
+    @Test public void privateDownloadFilesCannotBeSubstitutedAcrossProfilesOrRecords() throws IOException {
+        var one = manager.saveDownload(a.getId(), "one", new byte[]{1});
+        var two = manager.saveDownload(a.getId(), "two", new byte[]{2});
+        Path root = noBackupDir.resolve("downloads-" + a.getId());
+        Path file = root.resolve(one.key() + ".enc");
+        Files.write(root.resolve(two.key() + ".enc"), Files.readAllBytes(file));
+        assertThrows(IOException.class, () -> manager.readDownload(a.getId(), two));
+        manager.switchTo(b.getId());
+        Path other = Files.createDirectory(noBackupDir.resolve("downloads-" + b.getId()));
+        Files.copy(file, other.resolve(file.getFileName()));
+        assertThrows(IOException.class, () -> manager.readDownload(b.getId(), one));
+    }
+
     @Test public void startupPinRelocksOnReopenAndDoesNotFollowCopies() throws IOException {
         manager.enrollPin(a.getId(), "7391".toCharArray());
         store.rename(a.getId(), "Private");

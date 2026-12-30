@@ -115,7 +115,8 @@ public final class SessionManagerActivity extends AppCompatActivity {
             button(R.string.session_create, () -> name(null, R.string.session_create));
             int number = 0;
             for (SessionProfile profile : profiles) {
-                label(getString(R.string.session_numbered, profile.getName(), ++number));
+                String label = getString(R.string.session_numbered, profile.getName(), ++number);
+                label(label);
                 String id = profile.getId();
                 if (app.isCurrentSession(id)) {
                     button(R.string.session_active, () -> name(profile, R.string.session_rename));
@@ -129,9 +130,28 @@ public final class SessionManagerActivity extends AppCompatActivity {
                             .setNegativeButton(android.R.string.cancel, null)
                             .setPositiveButton(R.string.session_switch_close, (d, w) ->
                                     submit(() -> app.switchSession(id), true)).show());
+                    button(R.string.session_delete, () -> confirmDelete(id, label));
                 }
             }
         }, getMainExecutor());
+    }
+
+    private void confirmDelete(String id, String label) {
+        EditText input = pinInput(this, R.string.session_delete_pin);
+        var dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.session_delete)
+                .setMessage(getString(R.string.session_delete_message, label)).setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.session_delete, (d, w) -> {
+                    char[] pin = takePin(input);
+                    submit(() -> {
+                        try {
+                            app.deleteInactiveSession(id, pin);
+                        } finally {
+                            Arrays.fill(pin, '\0');
+                        }
+                    }, false);
+                }).show();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
     private void name(SessionProfile source, int action) {

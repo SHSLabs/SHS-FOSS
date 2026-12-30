@@ -85,8 +85,28 @@ public final class SessionManager {
     }
 
     public void deleteInactive(String id) throws IOException {
+        deleteInactive(id, null);
+    }
+
+    public void deleteInactive(String id, char[] pin) throws IOException {
+        store.delete(id, pin);
+    }
+
+    public SessionDownloads.Entry saveDownload(String id, String name, byte[] data) throws IOException {
         synchronized (SessionStore.LOCK) {
-            store.delete(id);
+            return store.archive.downloads(id).save(name, data);
+        }
+    }
+
+    public List<SessionDownloads.Entry> listDownloads(String id) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            return store.archive.downloads(id).list();
+        }
+    }
+
+    public byte[] readDownload(String id, SessionDownloads.Entry entry) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            return store.archive.downloads(id).read(entry);
         }
     }
 

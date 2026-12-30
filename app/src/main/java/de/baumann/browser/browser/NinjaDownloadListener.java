@@ -36,7 +36,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
+import de.baumann.browser.session.SessionDownloads;
 import de.baumann.browser.unit.BrowserUnit;
 import de.baumann.browser.unit.HelperUtils;
 import de.baumann.browser.view.CatToast;
@@ -94,6 +96,13 @@ public class NinjaDownloadListener implements DownloadListener {
     @SuppressLint("SetTextI18n")
     public static void saveAs(final Activity activity, final WebView webView, final String url, final String name, final String mimeType) {
         if (url == null) return;
+        BrowserApplication app = (BrowserApplication) activity.getApplication();
+        if (app.isRestartRequired() || app.isSessionLocked()) return;
+        boolean legacy = app.usesLegacyDirectory();
+        if (!legacy && !SessionDownloads.accepts(url)) {
+            CatToast.show(activity, R.string.session_download_blocked);
+            return;
+        }
 
         try {
             BrowserController browserController = NinjaWebView.getBrowserController();
@@ -136,7 +145,10 @@ public class NinjaDownloadListener implements DownloadListener {
 
                         String finalFileName = title + extInput;
 
-                        if (url.startsWith("blob:")) {
+                        if (app.isRestartRequired() || app.isSessionLocked()) return;
+                        if (!legacy) {
+                            savePrivate(activity, app, url, finalFileName);
+                        } else if (url.startsWith("blob:")) {
                             handleBlobDownload(activity, webView, url, mimeType, finalFileName);
                         } else if (url.startsWith("data:")) {
                             saveBytesToMediaStore(activity, url, finalFileName, mimeType);
@@ -146,14 +158,34 @@ public class NinjaDownloadListener implements DownloadListener {
                     });
 
             AlertDialog dialog = builder.create();
-            HelperUtils.setupCardView(activity, dialogView, filename, url, webView, activity.getString(R.string.menu_save_as), dialog, true);
+            if (legacy) {
+                HelperUtils.setupCardView(activity, dialogView, filename, url, webView, activity.getString(R.string.menu_save_as), dialog, true);
+            } else {
+                dialogView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+                dialog.setTitle(R.string.session_download_save);
+            }
             Objects.requireNonNull(dialog.getWindow()).setGravity(Gravity.BOTTOM);
             dialog.show();
 
         } catch (Exception e) {
-            Log.e(TAG, "SaveAs error: ", e);
+            CatToast.show(activity, R.string.app_error);
         }
     }
+
+    private static void savePrivate(Activity activity, BrowserApplication app, String url, String filename) {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                app.saveDownload(filename, new DataURIParser(url).getImageData());
+            } catch (java.io.IOException e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        }).whenCompleteAsync((result, error) -> {
+            if (!app.isRestartRequired() && !app.isSessionLocked() && !activity.isDestroyed() && !activity.isFinishing()) {
+                CatToast.show(activity, error == null ? R.string.session_download_saved : R.string.app_error);
+            }
+        }, activity.getMainExecutor());
+    }
+
     private static void handleBlobDownload(Activity activity, WebView webView, String url, String mimeType, String finalFileName) {
         if (webView == null) return;
 
@@ -197,6 +229,8 @@ public class NinjaDownloadListener implements DownloadListener {
     }
 
     private static void enqueueSystemDownload(Activity activity, String url, String finalFileName, String extension) {
+        BrowserApplication app = (BrowserApplication) activity.getApplication();
+        if (!app.usesLegacyDirectory() || app.isRestartRequired()) return;
         try {
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
             request.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
@@ -221,10 +255,12 @@ public class NinjaDownloadListener implements DownloadListener {
     }
 
     public static void saveBytesToMediaStore(Context context, String dataUrl, String savedFileName, String mimeType) {
+        BrowserApplication app = (BrowserApplication) context.getApplicationContext();
+        if (!app.usesLegacyDirectory() || app.isRestartRequired()) return;
         new Thread(() -> {
             try {
                 byte[] decodedBytes = new DataURIParser(dataUrl).getImageData();
-                if (decodedBytes == null || decodedBytes.length == 0) return;
+                if (app.isRestartRequired() || decodedBytes == null || decodedBytes.length == 0) return;
 
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.DISPLAY_NAME, savedFileName);

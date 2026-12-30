@@ -115,6 +115,8 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.baumann.browser.BrowserApplication;
@@ -132,6 +134,7 @@ import de.baumann.browser.database.Record;
 import de.baumann.browser.database.RecordAction;
 import de.baumann.browser.database.RecordUnit;
 import de.baumann.browser.session.ProxyRouter;
+import de.baumann.browser.session.SessionDownloads;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.unit.CustomItemsUtils;
 import de.baumann.browser.unit.HelperUtils;
@@ -496,6 +499,69 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         });
     }
 
+    private SessionDownloads.Entry pendingExport;
+    private final ActivityResultLauncher<String> exportDownload = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/octet-stream"), uri -> {
+                SessionDownloads.Entry entry = pendingExport;
+                pendingExport = null;
+                if (entry == null || uri == null || !"content".equals(uri.getScheme()) || !downloadsAvailable()) return;
+                CompletableFuture.runAsync(() -> {
+                    try {
+                        byte[] data = browser.readDownload(entry);
+                        try (var out = getContentResolver().openOutputStream(uri, "wt")) {
+                            if (out == null || browser.isRestartRequired() || browser.isSessionLocked()) {
+                                throw new IOException("Export unavailable");
+                            }
+                            out.write(data);
+                        }
+                    } catch (IOException e) {
+                        throw new CompletionException(e);
+                    }
+                }).whenCompleteAsync((ignored, error) -> {
+                    if (downloadsAvailable()) CatToast.show(this, error == null ? R.string.app_done : R.string.app_error);
+                }, getMainExecutor());
+            });
+
+    private boolean downloadsAvailable() {
+        return !isDestroyed() && !isFinishing() && !browser.isSessionLocked() && !browser.isRestartRequired();
+    }
+
+    private void showDownloads() {
+        if (!downloadsAvailable()) return;
+        if (browser.usesLegacyDirectory()) {
+            startActivity(Intent.createChooser(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS), null));
+            return;
+        }
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return browser.listDownloads();
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).whenCompleteAsync((entries, error) -> {
+            if (!downloadsAvailable()) return;
+            if (error != null || entries.isEmpty()) {
+                CatToast.show(this, error == null ? R.string.session_download_empty : R.string.app_error);
+                return;
+            }
+            String[] names = entries.stream().map(SessionDownloads.Entry::name).toArray(String[]::new);
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.menu_download)
+                    .setItems(names, (d, index) -> confirmExport(entries.get(index)))
+                    .setNegativeButton(android.R.string.cancel, null).show();
+        }, getMainExecutor());
+    }
+
+    private void confirmExport(SessionDownloads.Entry entry) {
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.session_download_export)
+                .setMessage(getString(R.string.session_download_warning, entry.name()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.session_download_export, (d, w) -> {
+                    if (!downloadsAvailable() || pendingExport != null) return;
+                    pendingExport = entry;
+                    exportDownload.launch(entry.name());
+                }).show();
+    }
+
     private void startBrowser() {
         setContentView(R.layout.activity_main);
         contentFrame = findViewById(R.id.main_content);
@@ -536,8 +602,10 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             }
         };
 
-        final int flag = TIRAMISU <= Build.VERSION.SDK_INT ? Context.RECEIVER_EXPORTED : 0;
-        registerReceiver(downloadReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), flag);
+        if (browser.usesLegacyDirectory()) {
+            final int flag = TIRAMISU <= Build.VERSION.SDK_INT ? Context.RECEIVER_EXPORTED : 0;
+            registerReceiver(downloadReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), flag);
+        }
 
         // 6. Komponenten-Inits
         HelperUtils.AppColors.init(activity);
@@ -1860,7 +1928,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                 searchOnSite();
                 dialog_overflow.cancel();
             } else if (resId == R.drawable.icon_download) {
-                startActivity(Intent.createChooser(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS), null));
+                showDownloads();
                 dialog_overflow.cancel();
             } else if (resId == R.drawable.icon_settings) {
                 startActivity(new Intent(this, Settings_Activity.class));
@@ -2551,7 +2619,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                 ninjaWebView.reload();
                 break;
             case "29":
-                startActivity(Intent.createChooser(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS), null));
+                showDownloads();
                 break;
             case "30":
                 overViewTab = getString(R.string.album_title_bookmarks);
