@@ -87,14 +87,19 @@ final class SessionArchive {
     // Until publication, original files are authoritative. A marker allows retry after a
     // crash between key generation and atomic rename, but not a silent post-import reset.
     private Registry initialize() throws IOException {
-        if (!Files.exists(preparing) && cipher.hasRegistryKey()) {
-            throw new IOException("Missing encrypted registry");
-        }
         Registry registry = new Registry();
         byte[] source = readIfPresent(legacy);
         byte[] selection = readIfPresent(directory.resolve("active-session"));
         if (source == null) {
             if (selection != null) throw new IOException("Missing legacy registry");
+            if (Files.exists(preparing)) {
+                // The import marker is authoritative for an interrupted empty enrollment.
+                cipher.provision(null);
+                write(registry);
+                finishImport();
+            } else if (cipher.hasRegistryKey()) {
+                throw new IOException("Missing encrypted registry");
+            }
             return registry;
         }
         try {

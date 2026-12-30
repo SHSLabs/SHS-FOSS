@@ -421,6 +421,16 @@ public class SessionIsolationTest {
     }
 
     @Test
+    public void interruptedEmptyImportRepairsStorageAndFallsBackToUnenrolledBrowser() throws IOException {
+        Files.delete(noBackupDir.resolve("sessions.enc"));
+        Files.write(noBackupDir.resolve("sessions.preparing"), new byte[0]);
+
+        assertTrue(reopen().profileForStartup().isEmpty());
+        assertTrue(Files.exists(noBackupDir.resolve("sessions.enc")));
+        assertFalse(Files.exists(noBackupDir.resolve("sessions.preparing")));
+    }
+
+    @Test
     public void missingOrUnknownSelectionNeverDefaultsToAnotherProfile() throws IOException {
         saveBothAndSelectB();
         SessionArchive.Registry registry = store.archive.read();
