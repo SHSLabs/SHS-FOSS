@@ -76,6 +76,12 @@ public final class BrowserApplication extends Application {
                 : boundProfile.bookmarkDatabase(getNoBackupFilesDir().toPath()).toString();
     }
 
+    public String faviconDatabase() {
+        if (isSessionLocked()) throw new IllegalStateException("Session locked");
+        return usesLegacyDirectory() ? "favicon.db"
+                : boundProfile.faviconDatabase(getNoBackupFilesDir().toPath()).toString();
+    }
+
     public boolean isCurrentSession(String id) {
         return boundProfile != null && boundProfile.getId().equals(id);
     }

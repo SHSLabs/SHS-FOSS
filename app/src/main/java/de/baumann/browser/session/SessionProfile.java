@@ -49,8 +49,20 @@ public final class SessionProfile {
     }
 
     static Path bookmarkDatabase(Path noBackupDir, String id) {
+        return database(noBackupDir, "bookmarks-", id);
+    }
+
+    public Path faviconDatabase(Path noBackupDir) {
+        return faviconDatabase(noBackupDir, id);
+    }
+
+    static Path faviconDatabase(Path noBackupDir, String id) {
+        return database(noBackupDir, "favicons-", id);
+    }
+
+    private static Path database(Path noBackupDir, String prefix, String id) {
         if (id == null || !SessionJson.validId(id)) throw new IllegalArgumentException("Invalid session ID");
-        return noBackupDir.resolve("bookmarks-" + id + ".db");
+        return noBackupDir.resolve(prefix + id + ".db");
     }
 
     public long getCreatedAt() {

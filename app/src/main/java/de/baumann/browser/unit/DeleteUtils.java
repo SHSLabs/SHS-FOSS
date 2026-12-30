@@ -12,6 +12,7 @@ import androidx.preference.PreferenceManager;
 import androidx.webkit.WebStorageCompat;
 import androidx.webkit.WebViewFeature;
 
+import de.baumann.browser.database.FaviconHelper;
 import de.baumann.browser.database.RecordAction;
 import de.baumann.browser.database.RecordUnit;
 
@@ -168,6 +169,9 @@ public class DeleteUtils {
             records.clearTable(RecordUnit.TABLE_STANDARD);
         } finally {
             records.close();
+        }
+        try (FaviconHelper icons = new FaviconHelper(context)) {
+            icons.clearFavicons();
         }
     }
 

@@ -232,9 +232,33 @@ public class SessionIsolationTest {
         assertThrows(IllegalArgumentException.class, () -> invalid.bookmarkDatabase(noBackupDir));
     }
 
+    @Test public void faviconDatabaseFollowsBoundIdAcrossSwitchRenameAndCopy() throws IOException {
+        SessionProfile bound = manager.profileForStartup().orElseThrow();
+        Path icons = bound.faviconDatabase(noBackupDir);
+        assertEquals(noBackupDir, icons.getParent());
+        assertNotEquals(bound.bookmarkDatabase(noBackupDir), icons);
+        Files.writeString(icons, "A");
+        manager.switchTo(b.getId());
+        assertEquals(icons, bound.faviconDatabase(noBackupDir));
+        assertFalse(Files.exists(reopen().profileForStartup().orElseThrow().faviconDatabase(noBackupDir)));
+        SessionProfile copy = store.duplicateConfiguration(a.getId(), "Same");
+        assertFalse(Files.exists(copy.faviconDatabase(noBackupDir)));
+        store.rename(a.getId(), "Renamed");
+        manager.switchTo(a.getId());
+        assertEquals("A", Files.readString(reopen().profileForStartup().orElseThrow().faviconDatabase(noBackupDir)));
+        SessionProfile invalid = new SessionProfile("../invalid", "Same", "dir", 1);
+        assertThrows(IllegalArgumentException.class, () -> invalid.faviconDatabase(noBackupDir));
+    }
+
     @Test public void retirementRemovesOnlyInactiveBookmarksAndSidecars() throws IOException {
-        Path active = a.bookmarkDatabase(noBackupDir);
-        Path inactive = b.bookmarkDatabase(noBackupDir);
+        assertDatabaseRetirement(a.bookmarkDatabase(noBackupDir), b.bookmarkDatabase(noBackupDir));
+    }
+
+    @Test public void retirementRemovesOnlyInactiveFaviconsAndSidecars() throws IOException {
+        assertDatabaseRetirement(a.faviconDatabase(noBackupDir), b.faviconDatabase(noBackupDir));
+    }
+
+    private void assertDatabaseRetirement(Path active, Path inactive) throws IOException {
         List<String> suffixes = List.of("", "-journal", "-wal", "-shm");
         for (String suffix : suffixes) {
             Files.writeString(Path.of(active + suffix), "A");

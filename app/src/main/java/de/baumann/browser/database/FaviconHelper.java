@@ -27,13 +27,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.unit.HelperUtils;
 
 public class FaviconHelper extends SQLiteOpenHelper {
 
     private static final int DATABASE_VERSION = 2;
-    private static final String DATABASE_NAME = "favicon.db";
     private static final String TABLE_FAVICON = "Favicon";
     private static final String DOMAIN = "domain";
     private static final String IMAGE = "image";
@@ -54,7 +54,12 @@ public class FaviconHelper extends SQLiteOpenHelper {
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public FaviconHelper(Context context) {
-        super(context.getApplicationContext(), DATABASE_NAME, null, DATABASE_VERSION);
+        super(context.getApplicationContext(), ((BrowserApplication) context.getApplicationContext()).faviconDatabase(),
+                null, DATABASE_VERSION);
+    }
+
+    public synchronized void clearFavicons() {
+        getWritableDatabase().delete(TABLE_FAVICON, null, null);
     }
 
     public static byte[] convertBytes(Bitmap bitmap) {
@@ -210,7 +215,6 @@ public class FaviconHelper extends SQLiteOpenHelper {
                 for (String faviconDomain : faviconDomains) {
                     if (!activeDomains.contains(faviconDomain)) {
                         deleteFavicon(faviconDomain);
-                        Log.d("FaviconHelper", "Deleted unused favicon: " + faviconDomain);
                     }
                 }
             } catch (Exception e) {
