@@ -427,23 +427,72 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         // 3. UI-Layout & Kantenloses Design (Edge-to-Edge)
         EdgeToEdge.enable(this);
         requestCameraPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), this::startCustomFileChooser);
+        if (browser.isRestartRequired()) {
+            finishAndRemoveTask();
+            return;
+        }
         if (browser.usesLegacyDirectory()) {
             startBrowser();
             return;
         }
+        if (browser.hasSessionPin()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (browser.isSessionLocked()) {
+            promptUnlock();
+        } else {
+            awaitRoute();
+        }
+    }
 
-        // Keep tabs, external intents and popup-capable UI behind the same startup gate.
+    private void promptUnlock() {
+        EditText input = SessionManagerActivity.pinInput(this, R.string.session_pin);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.session_unlock).setView(input)
+                .setPositiveButton(R.string.session_unlock, null)
+                .setNegativeButton(android.R.string.cancel, (d, which) -> finishAndRemoveTask())
+                .setOnCancelListener(d -> finishAndRemoveTask()).show();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            char[] pin = SessionManagerActivity.takePin(input);
+            button.setEnabled(false);
+            java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try {
+                    return browser.unlockSession(pin);
+                } finally {
+                    java.util.Arrays.fill(pin, '\0');
+                }
+            }).whenCompleteAsync((accepted, error) -> {
+                if (isDestroyed() || isFinishing()) return;
+                if (error == null && accepted && !browser.isRestartRequired()) {
+                    dialog.dismiss();
+                    awaitRoute();
+                } else {
+                    button.setEnabled(true);
+                    input.setError(getString(R.string.session_pin_error));
+                }
+            }, getMainExecutor());
+        });
+    }
+
+    private void awaitRoute() {
         TextView status = new TextView(this);
         status.setGravity(Gravity.CENTER);
         status.setText(R.string.session_route_pending);
         setContentView(status);
         browser.sessionRoute().observe(this, decision -> {
+            if (browser.isRestartRequired() || browser.isSessionLocked() || isFinishing()) return;
             if (decision == ProxyRouter.Decision.BLOCK) {
                 status.setText(R.string.session_route_blocked);
-            } else if (!browser.isRestartRequired() && !isFinishing()) {
-                startBrowser();
-                if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) resumeBrowser();
+                status.setOnClickListener(v -> startActivity(new Intent(this, SessionManagerActivity.class)));
+                return;
             }
+            try {
+                browser.sessionTabs();
+            } catch (IOException unreadable) {
+                status.setText(R.string.session_restore_error);
+                return;
+            }
+            startBrowser();
+            if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) resumeBrowser();
         });
     }
 

@@ -14,6 +14,12 @@ public final class TorMode {
 
     private TorMode() {}
 
+    public static ProxyRouter.Decision checkStartup(Optional<ProxySettings> requested, ProxyRouter.Decision route) {
+        if (!requested.equals(Optional.of(ORBOT))) return route;
+        if (route != ProxyRouter.Decision.PROXY) return ProxyRouter.Decision.BLOCK;
+        return status(ProxyRouter.OverrideState.READY, requested).decision();
+    }
+
     public enum Status {
         BLOCKED_ROUTE, BLOCKED_SOCKS, SOCKS_READY;
 

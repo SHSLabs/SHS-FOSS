@@ -1,20 +1,20 @@
 # SHS-FOSS mission checklist
 
-**Incomplete at `82f3ceec`** (architecture baseline `2ad183dc`). **Host suite BROKEN:** the new bookmark tests do not compile. **APK BROKEN:** the offline debug build failed before producing a verified APK.
+**Incomplete — working tree after `4839bdd9`** (architecture baseline `2ad183dc`). **Host suite UNVERIFIED** on this revision. **APK BROKEN at last completed attempt**, current build unverified. No release or isolation sign-off.
 
-**UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. **Proxy routing PARTIAL:** named sessions request a WebView override or clear it at startup. A callback does not prove where traffic went. The WebView client now checks tracker rules, but the browser still does not call the PIN, Tor or fingerprinting helpers. Do not rely on these sessions to separate accounts or hide network identity.
+**UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. Startup PIN, Orbot probe, WebView policy and per-profile records now have browser callers. A route callback, loopback reply or script registration is not verification of traffic or protection. Do not rely on these sessions to separate accounts or hide network identity.
 
-[Architecture and acceptance gates](ARCHITECTURE-ISOLATION.md) · [Mission report](MISSION-REPORT.md) and [security and isolation report](SECURITY-ISOLATION-REPORT.md) (both cover `d7668b64`, not this revision).
+[Architecture and acceptance gates](ARCHITECTURE-ISOLATION.md) · [Performance analysis](PERFORMANCE.md) · [Mission report](MISSION-REPORT.md) and [security and isolation report](SECURITY-ISOLATION-REPORT.md) (both historical, covering `d7668b64`).
 
-`WORKS` means evidence for the stated scope only. `PARTIAL` means part of the demand exists but work remains. `BROKEN` means an observed failure. `MISSING` means the required capability is absent. `UNVERIFIED` means the outcome is not established. All Android runtime behavior remains **UNVERIFIED-ON-DEVICE**, even where host tests pass.
+`WORKS` means evidence for the stated scope only. `PARTIAL` means work remains. `BROKEN` means an observed failure. `MISSING` means the capability is absent. `UNVERIFIED` means the outcome is not established. All Android runtime behavior remains **UNVERIFIED-ON-DEVICE**, even where earlier host tests passed.
 
-**86 demands:** 14 `WORKS`, 37 `PARTIAL`, 2 `BROKEN`, 22 `MISSING`, 11 `UNVERIFIED`.
+**86 demands:** 14 `WORKS`, 43 `PARTIAL`, 1 `BROKEN`, 17 `MISSING`, 11 `UNVERIFIED`.
 
-## Test evidence at `82f3ceec`
+## Test evidence
 
-- **Full host suite:** `javac` reported eight unresolved calls to `SessionProfile.bookmarkDatabase(Path)` in the two new `SessionIsolationTest` methods. JUnit did not run any of the 25 tests.
-- **Comparison run only:** all 23 tests from `5aba537a` passed against the same production sources (12 isolation, 4 privacy, 4 proxy settings, 3 routing). Only `SessionIsolationTest.java` changed between the two commits. This direct JVM run used test keys and a fake proxy controller. It did not test bookmark isolation.
-- **Android build:** offline `assembleDebug` failed with “Could not dispatch a message to the daemon.” This is a separate failure from the host test compilation errors.
+- `4839bdd9` supplies the missing bookmark path API and retirement cleanup that previously prevented compilation. The 23-test comparison run at `5aba537a` predates bookmark coverage and is not evidence for this tree.
+- Added four `SessionIsolationTest` cases for PIN persistence and duplication, privacy/Orbot editing, route and script decisions, and interrupted or damaged snapshots. Neither `bash workspace/bookmark-compile-fix/test.sh` nor `bash gradlew --offline --no-daemon --max-workers=1 :app:testDebugUnitTest :app:assembleDebug` ran: both required approval. No current pass count. `git diff --check` passed, not a compilation test.
+- Last recorded offline build at `82f3ceec` failed with “Could not dispatch a message to the daemon.” No verified APK or device run here.
 
 ## Baseline and delivery order
 
@@ -42,8 +42,8 @@
 | Independent same-site logins and tokens | UNVERIFIED | No two-account login, logout or token separation evidence for a real WebView. |
 | Separate saved passwords | MISSING | No workspace-scoped credential boundary. |
 | Separate autofill | MISSING | External providers not isolated; disable until safe. |
-| Separate bookmarks | MISSING | `RecordHelper` still opens shared `Ninja4.db`. `82f3ceec` adds tests only, not per-session bookmark storage. |
-| Separate history | MISSING | RecordHelper uses shared app database. |
+| Separate bookmarks | PARTIAL | `RecordHelper` uses `BrowserApplication.recordDatabase()` for the immutable bound ID under no-backup storage. Legacy keeps Ninja4.db. Need SQLite A/B, export and restore checks. |
+| Separate history | PARTIAL | History and standard records use the same bound database as bookmarks. Verify writes, clearing and UI on device. |
 | Separate HTTP cache, previews and icons | PARTIAL | A suffix may separate provider cache. App previews, favicon storage and cache cleanup still need independent scoping and tests. |
 | Separate LocalStorage | UNVERIFIED | Suffix requested at startup; no same-origin LocalStorage marker test on device. |
 | Separate IndexedDB | UNVERIFIED | Suffix requested at startup; no same-origin IndexedDB marker test on device. |

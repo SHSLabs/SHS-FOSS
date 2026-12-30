@@ -60,6 +60,64 @@ public class SessionIsolationTest {
         return new SessionManager(new SessionStore(filesDir, noBackupDir, keys));
     }
 
+    @Test public void startupPinRelocksOnReopenAndDoesNotFollowCopies() throws IOException {
+        manager.enrollPin(a.getId(), "7391".toCharArray());
+        store.rename(a.getId(), "Private");
+        SessionProfile copy = store.duplicateConfiguration(a.getId(), "Copy");
+        SessionLock lock = new SessionLock();
+        reopen().profileForStartup(lock);
+        assertTrue(lock.isLocked(a.getId()));
+        assertFalse(lock.unlock(a.getId(), "9999".toCharArray()));
+        assertTrue(lock.isLocked(a.getId()));
+        assertTrue(lock.unlock(a.getId(), "7391".toCharArray()));
+        assertFalse(lock.isLocked(a.getId()));
+        assertThrows(IllegalStateException.class, () -> manager.enrollPin(a.getId(), "1111".toCharArray()));
+        reopen().profileForStartup(lock);
+        assertTrue(lock.isLocked(a.getId()));
+        manager.switchTo(copy.getId());
+        SessionLock other = new SessionLock();
+        reopen().profileForStartup(other);
+        assertFalse(other.hasPin(copy.getId()));
+    }
+
+    @Test public void privacyEditorPreservesCustomProxyAndScopesOrbot() throws IOException {
+        store.setPrivacyAndOrbot(a.getId(), RULES_B, false);
+        assertEquals(Optional.of(PROXY_A), reopen().profileForStartup().orElseThrow().getProxySettings());
+        store.clearProxySettings(a.getId());
+        store.setPrivacyAndOrbot(a.getId(), RULES_A, true);
+        assertEquals(Optional.of(TorMode.ORBOT), reopen().profileForStartup().orElseThrow().getProxySettings());
+        assertThrows(IllegalStateException.class, () -> store.setPrivacyAndOrbot(b.getId(), INHERIT, true));
+        store.setPrivacyAndOrbot(a.getId(), INHERIT, false);
+        assertTrue(reopen().profileForStartup().orElseThrow().getProxySettings().isEmpty());
+        assertEquals(Optional.of(PROXY_B), manager.switchTo(b.getId()).profile().getProxySettings());
+    }
+
+    @Test public void orbotRequiresAppliedProxyAndRtcRequiresEarlyScript() {
+        assertEquals(ProxyRouter.Decision.BLOCK, TorMode.checkStartup(Optional.of(TorMode.ORBOT), ProxyRouter.Decision.DIRECT));
+        assertEquals(ProxyRouter.Decision.BLOCK, TorMode.checkStartup(Optional.of(TorMode.ORBOT), ProxyRouter.Decision.BLOCK));
+        assertEquals(ProxyRouter.Decision.PROXY, TorMode.checkStartup(Optional.of(PROXY_B), ProxyRouter.Decision.PROXY));
+        FingerprintGuard rtc = FingerprintGuard.from(RULES_A.withSiteRules(false, false));
+        assertFalse(rtc.canvasNoise());
+        assertFalse(rtc.allowPageJavaScript(true, false));
+        assertTrue(rtc.allowPageJavaScript(true, true));
+        assertFalse(rtc.allowPageJavaScript(false, true));
+        assertTrue(FingerprintGuard.from(RULES_B).allowPageJavaScript(true, false));
+        assertFalse(FingerprintGuard.from(INHERIT.withSiteRules(false, true)).allowPageJavaScript(true, false));
+    }
+
+    @Test public void interruptedReplacementNeverPromotesUncommittedTabsOrSelection() throws IOException {
+        manager.saveTabs(new State(a, TABS_A, 1));
+        Files.writeString(noBackupDir.resolve("sessions.enc.tmp"), "partial");
+        Files.writeString(snapshot(a, ".enc.tmp"), "partial");
+        assertTabs(reopen().restoreTabs().orElseThrow(), a, TABS_A, 1);
+        byte[] committed = Files.readAllBytes(snapshot(a, ".enc"));
+        Files.write(snapshot(a, ".enc"), new byte[]{1});
+        assertThrows(IOException.class, () -> reopen().restoreTabs());
+        assertEquals(a.getId(), reopen().profileForStartup().orElseThrow().getId());
+        Files.write(snapshot(a, ".enc"), committed);
+        assertTabs(reopen().restoreTabs().orElseThrow(), a, TABS_A, 1);
+    }
+
     @Test public void bookmarkFilesFollowStartupIdentityNotLabelOrPendingSelection() throws IOException {
         SessionProfile bound = manager.profileForStartup().orElseThrow();
         Path original = bound.bookmarkDatabase(noBackupDir);

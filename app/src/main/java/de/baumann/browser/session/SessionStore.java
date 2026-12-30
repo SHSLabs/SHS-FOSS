@@ -126,6 +126,23 @@ public final class SessionStore {
         update(id, profile -> profile.withPrivacySettings(settings));
     }
 
+    public void setPrivacyAndOrbot(String id, PrivacySettings settings, boolean useOrbot) throws IOException {
+        synchronized (LOCK) {
+            Registry registry = archive.read();
+            int index = registry.indexOf(id);
+            SessionProfile profile = registry.profiles.get(index);
+            if (!id.equals(registry.active)) throw new IllegalStateException("Session changed");
+            Optional<ProxySettings> route = profile.getProxySettings();
+            if (route.isEmpty() && useOrbot) route = Optional.of(TorMode.ORBOT);
+            else if (route.equals(Optional.of(TorMode.ORBOT)) && !useOrbot) {
+                route = Optional.empty();
+                registry.secrets.remove(id);
+            }
+            registry.profiles.set(index, profile.withPrivacySettings(settings).withProxySettings(route));
+            archive.write(registry);
+        }
+    }
+
     private void update(String id, UnaryOperator<SessionProfile> change) throws IOException {
         synchronized (LOCK) {
             Registry registry = archive.read();

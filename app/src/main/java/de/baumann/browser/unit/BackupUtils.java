@@ -30,7 +30,13 @@ import de.baumann.browser.database.RecordUnit;
 public class BackupUtils {
     private static final String TAG = "BackupUtils";
 
+    private static boolean legacyBackupAllowed(Context context) {
+        var app = (de.baumann.browser.BrowserApplication) context.getApplicationContext();
+        return app.usesLegacyDirectory() && !app.isRestartRequired();
+    }
+
     public static boolean backupAllData(Context context, Uri targetUri) {
+        if (!legacyBackupAllowed(context)) return false;
         File appDataDir = context.getFilesDir().getParentFile();
         if (appDataDir == null || !appDataDir.exists()) {
             return false;
@@ -50,6 +56,7 @@ public class BackupUtils {
     }
 
     public static boolean restoreAllData(Context context, Uri sourceUri) {
+        if (!legacyBackupAllowed(context)) return false;
         File appDataDir = context.getFilesDir().getParentFile();
         if (appDataDir == null) return false;
 
@@ -105,6 +112,7 @@ public class BackupUtils {
         }
     }
     public static boolean backupDatabasesOnly(Context context, Uri targetUri) {
+        if (!legacyBackupAllowed(context)) return false;
         File dbDir = new File(context.getFilesDir().getParentFile(), "databases");
         if (!dbDir.exists()) {
             Log.w(TAG, "Datenbank-Verzeichnis existiert nicht.");
@@ -132,6 +140,7 @@ public class BackupUtils {
         }
     }
     public static boolean restoreDatabasesOnly(Context context, Uri sourceUri) {
+        if (!legacyBackupAllowed(context)) return false;
         File appDataDir = context.getFilesDir().getParentFile();
         File dbDir = new File(appDataDir, "databases");
         if (appDataDir == null) return false;

@@ -4,12 +4,13 @@ import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import de.baumann.browser.BrowserApplication;
+
 class RecordHelper extends SQLiteOpenHelper {
-    private static final String DATABASE_NAME = "Ninja4.db";
     private static final int DATABASE_VERSION = 5;
 
     RecordHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        super(context, ((BrowserApplication) context.getApplicationContext()).recordDatabase(), null, DATABASE_VERSION);
     }
 
     @Override

@@ -6,7 +6,22 @@
     <string name="album_title_tab">Opened Tabs</string>
     <string name="app_cancel">Cancel</string>
     <string name="session_route_pending">Applying session proxy settings…</string>
-    <string name="session_route_blocked">Browsing blocked. WebView could not apply this session’s proxy settings.</string>
+    <string name="session_route_blocked">Browsing blocked. The proxy override or Orbot SOCKS check failed.</string>
+    <string name="session_pin">Session PIN (4–12 digits)</string>
+    <string name="session_pin_confirm">Repeat PIN</string>
+    <string name="session_pin_error">PIN incorrect or unavailable. Try again.</string>
+    <string name="session_unlock">Unlock session</string>
+    <string name="session_pin_set">Set startup PIN and close</string>
+    <string name="session_pin_help">Required when this process starts, not on resume. This does not encrypt website data. There is no PIN reset.</string>
+    <string name="session_lock_close">Lock and close</string>
+    <string name="session_duplicate">Copy privacy settings to a new session</string>
+    <string name="session_privacy">Privacy and Orbot</string>
+    <string name="session_trackers">Block known trackers</string>
+    <string name="session_fingerprint">Reduce fingerprinting</string>
+    <string name="session_rtc">Restrict WebRTC (may disable JavaScript)</string>
+    <string name="session_orbot">Use Orbot SOCKS5 on port 9050 (does not verify Tor)</string>
+    <string name="session_policy_help">Changes apply on the next cold start. A failed Orbot check blocks browsing. Native traffic is not covered.</string>
+    <string name="session_restore_error">Cannot read this session’s saved tabs. Browsing stopped to preserve the snapshot.</string>
     <string name="app_done">Done</string>
     <string name="app_error">Error</string>
     <string name="app_error_copy">Please select and copy text manually</string>
@@ -24,8 +39,9 @@
 
     <!-- Session manager -->
     <string name="session_manager">Session Manager</string>
-    <string name="session_summary">Create, switch, rename or delete browser sessions</string>
-    <string name="session_scope">Sessions separate tabs and website data. Other data, including history and settings, is still shared.</string>
+    <string name="session_save_close">Save and close</string>
+    <string name="session_summary">Create, switch, rename or protect sessions</string>
+    <string name="session_scope">Tabs, bookmarks and history use separate stores. Some settings and icons are shared. Isolation and network routes are unverified. Whole-app and database backups are unavailable in named sessions.</string>
     <string name="session_loading">Loading sessions…</string>
     <string name="session_saving">Saving changes…</string>
     <string name="session_error">Could not complete the operation. Reload to check your sessions.</string>

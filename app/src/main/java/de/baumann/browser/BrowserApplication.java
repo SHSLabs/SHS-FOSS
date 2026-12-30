@@ -19,12 +19,15 @@ import de.baumann.browser.session.ProxyRouter;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
 import de.baumann.browser.session.SessionProfile;
+import de.baumann.browser.session.SessionLock;
+import de.baumann.browser.session.TorMode;
 import de.baumann.browser.session.TrackerBlocker;
 
 /** One immutable WebView directory for the lifetime of this process, including popups. */
 public final class BrowserApplication extends Application {
     private SessionManager sessions;
     private SessionProfile boundProfile;
+    private final SessionLock lock = new SessionLock();
     private final TrackerBlocker trackerBlocker = new TrackerBlocker();
     private final MutableLiveData<ProxyRouter.Decision> sessionRoute = new MutableLiveData<>();
     private volatile boolean restartRequired;
@@ -37,7 +40,7 @@ public final class BrowserApplication extends Application {
         // Application.onCreate is too late: a content provider could initialize WebView first.
         sessions = new SessionManager(base);
         try {
-            boundProfile = sessions.profileForStartup().orElse(null);
+            boundProfile = sessions.profileForStartup(lock).orElse(null);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot determine WebView session", e);
         }
@@ -54,9 +57,42 @@ public final class BrowserApplication extends Application {
         super.onCreate();
         // A switch takes effect here, never in the outgoing WebView process.
         if (boundProfile != null) {
-            ProxyRouter.apply(boundProfile.getProxySettings(), getMainExecutor())
-                    .thenAccept(sessionRoute::setValue);
+            var requested = boundProfile.getProxySettings();
+            ProxyRouter.apply(requested, getMainExecutor())
+                    .thenApplyAsync(decision -> TorMode.checkStartup(requested, decision), tabWrites)
+                    .exceptionally(error -> ProxyRouter.Decision.BLOCK)
+                    .thenAcceptAsync(decision -> {
+                        if (!restartRequired) sessionRoute.setValue(decision);
+                    }, getMainExecutor());
         }
+    }
+
+    public String recordDatabase() {
+        if (isSessionLocked()) throw new IllegalStateException("Session locked");
+        return usesLegacyDirectory() ? "Ninja4.db"
+                : boundProfile.bookmarkDatabase(getNoBackupFilesDir().toPath()).toString();
+    }
+
+    public boolean isCurrentSession(String id) {
+        return boundProfile != null && boundProfile.getId().equals(id);
+    }
+
+    public boolean isSessionLocked() {
+        return boundProfile != null && lock.isLocked(boundProfile.getId());
+    }
+
+    public boolean hasSessionPin() {
+        return boundProfile != null && lock.hasPin(boundProfile.getId());
+    }
+
+    public boolean unlockSession(char[] pin) {
+        return !restartRequired && boundProfile != null && lock.unlock(boundProfile.getId(), pin);
+    }
+
+    public synchronized void enrollPin(char[] pin) throws IOException {
+        if (restartRequired || boundProfile == null) throw new IllegalStateException("No bound session");
+        sessions.enrollPin(boundProfile.getId(), pin);
+        restartRequired = true;
     }
 
     public LiveData<ProxyRouter.Decision> sessionRoute() {
@@ -116,7 +152,7 @@ public final class BrowserApplication extends Application {
 
     /** Keep activity recreation independent of pending disk writes and later selections. */
     public synchronized State sessionTabs() throws IOException {
-        if (restartRequired || usesLegacyDirectory()) throw new IOException("No bound session");
+        if (restartRequired || isSessionLocked() || usesLegacyDirectory()) throw new IOException("No bound session");
         if (tabs == null) {
             State restored = sessions.restoreTabs().orElseThrow(() -> new IOException("Missing session"));
             if (!isBound(restored.profile())) throw new IOException("Session changed");
@@ -126,7 +162,7 @@ public final class BrowserApplication extends Application {
     }
 
     public synchronized void saveSessionTabs(List<String> urls, int activeIndex) {
-        if (restartRequired || usesLegacyDirectory()) return;
+        if (restartRequired || isSessionLocked() || usesLegacyDirectory()) return;
         State snapshot = new State(boundProfile, urls, activeIndex);
         tabs = snapshot;
         tabWrites.execute(() -> {

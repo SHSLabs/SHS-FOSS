@@ -41,6 +41,8 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.baumann.browser.BrowserApplication;
+import de.baumann.browser.session.FingerprintGuard;
 import de.baumann.browser.R;
 import de.baumann.browser.activity.BrowserActivity;
 import de.baumann.browser.browser.AlbumController;
@@ -124,7 +126,30 @@ public class NinjaWebView extends WebView implements AlbumController {
         initWebView();
     }
 
+    private FingerprintGuard installedGuard;
+    private boolean pageScriptAllowed;
+
+    public boolean canRunPageScript() {
+        return pageScriptAllowed;
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void applyScriptPolicy(boolean siteFingerprint, boolean siteJavaScript) {
+        var app = (BrowserApplication) getContext().getApplicationContext();
+        var rules = app.boundPrivacySettings().withSiteRules(adBlock, siteFingerprint);
+        fingerPrintProtection = rules.reduceFingerprinting();
+        FingerprintGuard guard = FingerprintGuard.from(rules);
+        if (!guard.equals(installedGuard)) {
+            boolean installed = TrackingUtils.FingerprintProtector.updateWebViewProtection(this, guard);
+            pageScriptAllowed = guard.allowPageJavaScript(true, installed);
+            installedGuard = guard;
+        }
+        javaScript = siteJavaScript && pageScriptAllowed;
+        getSettings().setJavaScriptEnabled(javaScript);
+    }
+
     private synchronized void initWebView() {
+        applyScriptPolicy(fingerPrintProtection, javaScript);
         setWebViewClient(webViewClient);
         setWebChromeClient(webChromeClient);
         setDownloadListener(downloadListener);
@@ -135,8 +160,6 @@ public class NinjaWebView extends WebView implements AlbumController {
     public synchronized void initPreferences(String url) {
 
         setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, true);
-        // Aktualisiert den Fingerprinting-Schutz bei jedem Laden der Einstellungen/Profile
-        TrackingUtils.FingerprintProtector.updateWebViewProtection(this, isFingerPrintProtection());
         // Der DRM-Workaround wird einmalig eingerichtet und bleibt immer aktiv
         if (!isProtectionSetup) {
             TrackingUtils.DrmWorkaround.setup(this);
@@ -173,13 +196,12 @@ public class NinjaWebView extends WebView implements AlbumController {
         webSettings.setMediaPlaybackRequiresUserGesture(sp.getBoolean(profile + "_saveData", true));
         webSettings.setBlockNetworkImage(!sp.getBoolean(profile + "_images", true));
         webSettings.setGeolocationEnabled(sp.getBoolean(profile + "_location", false));
-        webSettings.setJavaScriptEnabled(sp.getBoolean(profile + "_javascript", true));
         webSettings.setJavaScriptCanOpenWindowsAutomatically(sp.getBoolean(profile + "_javascriptPopUp", false));
 
-        fingerPrintProtection = sp.getBoolean(profile + "_fingerPrintProtection", true);
         history = sp.getBoolean(profile + "_saveHistory", true);
         adBlock = sp.getBoolean(profile + "_adBlock", true);
-        javaScript = sp.getBoolean(profile + "_javascript", true);
+        applyScriptPolicy(sp.getBoolean(profile + "_fingerPrintProtection", true),
+                sp.getBoolean(profile + "_javascript", true));
         saveData = sp.getBoolean(profile + "_saveData", true);
         camera = sp.getBoolean(profile + "_camera", false);
         micro = sp.getBoolean(profile + "_microphone", false);
@@ -487,6 +509,7 @@ public class NinjaWebView extends WebView implements AlbumController {
 
     @SuppressLint("SetJavaScriptEnabled")
     public void applyCustomSelectionStyle() {
+        if (!pageScriptAllowed) return;
 
         int bgColor = HelperUtils.AppColors.colorSecondaryContainer;
         int r = Color.red(bgColor);

@@ -24,6 +24,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class SessionArchive {
     static final class Registry {
         final List<SessionProfile> profiles = new ArrayList<>();
+        final Map<String, String> pins = new HashMap<>();
         final Map<String, String> secrets = new HashMap<>(); // ciphertext only
         String active;
         String retiring;
@@ -66,6 +67,7 @@ final class SessionArchive {
                 SessionProfile profile = SessionJson.decode(new JSONObject(new String(payload, UTF_8)));
                 if (!id.equals(profile.getId())) throw new IOException("Mismatched profile ID");
                 registry.profiles.add(profile);
+                if (entry.has("pin")) registry.pins.put(id, entry.getString("pin"));
                 if (entry.has("secret")) {
                     if (profile.getProxySettings().isEmpty()) throw new IOException("Missing proxy endpoint");
                     registry.secrets.put(id, entry.getString("secret"));
@@ -161,6 +163,7 @@ final class SessionArchive {
                 String id = profile.getId();
                 entries.put(new JSONObject().put("id", id)
                         .put("sealed", seal(id, "profile", SessionJson.encode(profile)))
+                        .put("pin", registry.pins.get(id))
                         .put("secret", registry.secrets.get(id)));
             }
             JSONObject manifest = new JSONObject().put("profiles", entries)

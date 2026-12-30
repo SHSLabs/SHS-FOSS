@@ -40,13 +40,31 @@ public final class SessionManager {
         }
     }
 
-    /** Read only the committed identity at process bootstrap, before any WebView API. */
+    public void enrollPin(String id, char[] pin) throws IOException {
+        SessionLock enrollment = new SessionLock();
+        enrollment.setPin(id, pin);
+        synchronized (SessionStore.LOCK) {
+            SessionArchive.Registry registry = store.archive.read();
+            if (!id.equals(registry.active) || registry.pins.containsKey(id)) {
+                throw new IllegalStateException("Session changed or already protected");
+            }
+            registry.pins.put(id, enrollment.verifier(id));
+            store.archive.write(registry);
+        }
+    }
+
     public Optional<SessionProfile> profileForStartup() throws IOException {
+        return profileForStartup(new SessionLock());
+    }
+
+    public Optional<SessionProfile> profileForStartup(SessionLock lock) throws IOException {
         synchronized (SessionStore.LOCK) {
             SessionArchive.Registry registry = store.archive.read();
             if (registry.active == null && registry.profiles.isEmpty()) return Optional.empty();
             SessionProfile selected = find(registry, registry.active);
             if (selected == null) throw new IOException("Missing or unknown active session");
+            String verifier = registry.pins.get(registry.active);
+            if (verifier != null) lock.restoreLocked(registry.active, verifier);
             return Optional.of(selected);
         }
     }

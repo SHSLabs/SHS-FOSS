@@ -3,6 +3,8 @@ package de.baumann.browser.session;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.io.IOException;
+import java.util.Base64;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -55,6 +57,29 @@ public final class SessionLock {
         if (entries.putIfAbsent(id, entry) != null) {
             throw new IllegalStateException("Session already has a PIN");
         }
+    }
+
+    public boolean hasPin(String id) {
+        return entries.containsKey(requireId(id));
+    }
+
+    String verifier(String id) {
+        Entry entry = entries.get(requireId(id));
+        byte[] bytes = Arrays.copyOf(entry.salt, SALT_BYTES + entry.hash.length);
+        System.arraycopy(entry.hash, 0, bytes, SALT_BYTES, entry.hash.length);
+        return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    void restoreLocked(String id, String verifier) throws IOException {
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(verifier);
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException("Invalid PIN verifier");
+        }
+        if (bytes.length != SALT_BYTES + HASH_BITS / 8) throw new IOException("Invalid PIN verifier");
+        entries.put(requireId(id), new Entry(Arrays.copyOf(bytes, SALT_BYTES),
+                Arrays.copyOfRange(bytes, SALT_BYTES, bytes.length), true));
     }
 
     /** Unconfigured sessions are not locked. */

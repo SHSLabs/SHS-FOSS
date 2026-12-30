@@ -27,6 +27,7 @@ import java.util.WeakHashMap;
 
 import de.baumann.browser.R;
 import de.baumann.browser.browser.ProfileList;
+import de.baumann.browser.session.FingerprintGuard;
 import de.baumann.browser.view.NinjaWebView;
 
 public class TrackingUtils {
@@ -260,6 +261,16 @@ public class TrackingUtils {
 
         private static final WeakHashMap<WebView, ScriptHandler> ACTIVE_HANDLERS = new WeakHashMap<>();
 
+        private static final String RTC_BLOCK_JS = """
+            (() => {
+                for (const key of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection']) {
+                    try {
+                        Object.defineProperty(window, key, {value: undefined, writable: false, configurable: false});
+                    } catch (ignored) {}
+                }
+            })();
+            """;
+
         private static final String FP_PROTECTION_JS = """
             (function() {
                 if (window.__fossFpProtected) return;
@@ -276,16 +287,6 @@ public class TrackingUtils {
                     } catch (e) {}
                     return fn;
                 };
-
-                const blockedRtc = maskNative(function() {
-                    throw new DOMException("WebRTC is disabled for privacy.", "NotSupportedError");
-                }, 'RTCPeerConnection');
-
-                ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection'].forEach(rtc => {
-                    if (window[rtc]) {
-                        try { Object.defineProperty(window, rtc, { value: blockedRtc, writable: false }); } catch (e) {}
-                    }
-                });
 
                 if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
                     try {
@@ -420,20 +421,19 @@ public class TrackingUtils {
             })();
         """;
 
-        public static void updateWebViewProtection(@NonNull WebView view, boolean enabled) {
-            if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                return;
-            }
-
-            ScriptHandler existingHandler = ACTIVE_HANDLERS.get(view);
-            if (enabled) {
-                if (existingHandler == null) {
-                    ScriptHandler handler = WebViewCompat.addDocumentStartJavaScript(view, FP_PROTECTION_JS, Set.of("*"));
-                    ACTIVE_HANDLERS.put(view, handler);
-                }
-            } else if (existingHandler != null) {
-                existingHandler.remove();
-                ACTIVE_HANDLERS.remove(view);
+        public static boolean updateWebViewProtection(@NonNull WebView view, FingerprintGuard guard) {
+            try {
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false;
+                ScriptHandler previous = ACTIVE_HANDLERS.remove(view);
+                if (previous != null) previous.remove();
+                if (!guard.requiresDocumentStartScript()) return false;
+                boolean rtc = guard.webRtcPolicy() == FingerprintGuard.WebRtcPolicy.BLOCK_PEER_CONNECTIONS;
+                String script = (rtc ? RTC_BLOCK_JS : "") + (guard.canvasNoise() ? FP_PROTECTION_JS : "");
+                ScriptHandler installed = WebViewCompat.addDocumentStartJavaScript(view, script, Set.of("*"));
+                ACTIVE_HANDLERS.put(view, installed);
+                return rtc;
+            } catch (RuntimeException unavailable) {
+                return false;
             }
         }
 

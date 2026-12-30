@@ -183,7 +183,7 @@ public class ReaderUtils {
             }
         }
         if (!wasJsEnabled) {
-            webView.getSettings().setJavaScriptEnabled(true);
+            webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
         }
 
         String wakeOverviewJs = "(function(){" +
@@ -219,13 +219,13 @@ public class ReaderUtils {
                 "return 'READY';" +
                 "})();";
 
-        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
         webView.evaluateJavascript(checkJs, state -> {
             if ("\"WAIT\"".equals(state) && pollCount < 6) {
                 webView.postDelayed(() -> waitForOverviewAndExtract(webView, currentUrl, attempt, isFallback, wasJsEnabled, pollCount + 1), 300);
                 return;
             }
-            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
             webView.evaluateJavascript(cachedSharedJs + "\n" + cachedOverviewJs, value -> {
                 if (!wasJsEnabled) {
                     webView.getSettings().setJavaScriptEnabled(false);
@@ -256,7 +256,7 @@ public class ReaderUtils {
                     String pageLang = rootObj.optString("lang", "");
 
                     if (attempt == 0 && (currentUrl.contains("postillon") || currentUrl.contains("blogspot"))) {
-                        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+                        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
                         String feedJs = "(function(){" +
                                 "window.__fossFeedMap='PENDING';" +
                                 "fetch('/feeds/posts/summary?alt=json&max-results=40')" +
@@ -268,7 +268,7 @@ public class ReaderUtils {
                                 "window.__fossFeedMap=JSON.stringify(map);})" +
                                 ".catch(function(){window.__fossFeedMap='{}';});})();";
                         webView.evaluateJavascript(feedJs, unused -> webView.postDelayed(() -> {
-                            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+                            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
                             webView.evaluateJavascript("window.__fossFeedMap || '{}'", mapVal -> {
                                 if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(false);
                                 try {
@@ -387,7 +387,7 @@ public class ReaderUtils {
                 "  } catch (e) { return 'ERR'; }" +
                 "})();";
 
-        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
         webView.evaluateJavascript(replaceJs, v -> {
             if (!"\"OK\"".equals(v)) {
                 webView.loadDataWithBaseURL(currentUrl, finalHtml, "text/html", "UTF-8", null);
@@ -399,7 +399,7 @@ public class ReaderUtils {
 
     @SuppressLint("SetJavaScriptEnabled")
     public static void enableReaderMode(final NinjaWebView webView, final String currentUrl) {
-        if (webView == null || currentUrl == null || !currentUrl.startsWith("http") || currentUrl.contains("no_reader=1")) {
+        if (webView == null || !webView.canRunPageScript() || currentUrl == null || !currentUrl.startsWith("http") || currentUrl.contains("no_reader=1")) {
             restoreWebViewVisibility(webView);
             return;
         }
@@ -424,7 +424,7 @@ public class ReaderUtils {
                 return;
             }
         }
-        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
 
         String wrapperJs = cachedSharedJs + "\n" + cachedReadabilityJs + "\n" + cachedExtractorJs;
 
@@ -455,13 +455,13 @@ public class ReaderUtils {
                 "return 'READY';" +
                 "})();";
 
-        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+        if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
         webView.evaluateJavascript(readyCheckJs, state -> {
             if ("\"WAIT\"".equals(state) && pollCount < 6) {
                 webView.postDelayed(() -> waitForPageReadyAndExtract(webView, currentUrl, wrapperJs, wasJsEnabled, pollCount + 1), 150);
                 return;
             }
-            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(true);
+            if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(webView.canRunPageScript());
             webView.evaluateJavascript(wrapperJs, value -> {
                 if (!wasJsEnabled) webView.getSettings().setJavaScriptEnabled(false);
                 try {
