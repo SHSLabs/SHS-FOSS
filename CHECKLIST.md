@@ -1,12 +1,14 @@
 # SHS-FOSS mission checklist
 
-**Incomplete at `5a007f98`** (architecture baseline `2ad183dc`). **APK BROKEN** — reported Gradle memory pressure. **Proxy routing MISSING** — saving an endpoint does not route traffic. **UNVERIFIED-ON-DEVICE** — no Android install, launch or isolation proof. Do not rely on these sessions to separate accounts or hide network identity.
+**Incomplete at `2454a883`** (architecture baseline `2ad183dc`). **APK BROKEN** — the offline debug build failed before producing a verified APK. **Proxy routing PARTIAL** — named sessions request a WebView override or clear it at startup. A provider callback does not prove where traffic went.
 
-[Mission report](MISSION-REPORT.md) · [Security and isolation report at `d7668b64`](SECURITY-ISOLATION-REPORT.md) · [Architecture and acceptance gates](ARCHITECTURE-ISOLATION.md)
+**UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. The browser does not call the PIN, Tor, tracker or fingerprinting helpers. Do not rely on these sessions to separate accounts or hide network identity.
+
+[Architecture and acceptance gates](ARCHITECTURE-ISOLATION.md) · [Mission report](MISSION-REPORT.md) and [security and isolation report](SECURITY-ISOLATION-REPORT.md) (both cover `d7668b64`, not this revision).
 
 `WORKS` means evidence for the stated scope only. `PARTIAL` means part of the demand exists but work remains. `BROKEN` means an observed failure. `MISSING` means the required capability is absent. `UNVERIFIED` means the outcome is not established. All Android runtime behavior remains **UNVERIFIED-ON-DEVICE**, even where host tests pass.
 
-**86 demands:** 14 `WORKS`, 28 `PARTIAL`, 1 `BROKEN`, 30 `MISSING`, 13 `UNVERIFIED`.
+**86 demands:** 14 `WORKS`, 37 `PARTIAL`, 1 `BROKEN`, 23 `MISSING`, 11 `UNVERIFIED`.
 
 ## Baseline and delivery order
 
@@ -17,9 +19,9 @@
 | Identify security risks, blockers and incremental design | WORKS | Architecture: transition order, routing gaps, data controls and acceptance gates. |
 | Rename app to SHS-FOSS, preserve application ID | WORKS | Branding checkpoint `2ad183dc`; app/build.gradle retains de.baumann.browser. |
 | Full README, build instructions, limitations, upstream attribution and licence | WORKS | README.md at `2ad183dc` distinguishes current from planned features. |
-| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Before this documentation update, `git ls-remote` confirmed that `SHSLabs/SHS-FOSS` `main` matched local `5a007f98`. |
+| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Before this checklist update, `git ls-remote` confirmed that `SHSLabs/SHS-FOSS` `main` matched local `2454a883`. |
 | Maintain per-demand checklist with evidence | WORKS | This file; update in each implementation checkpoint. |
-| Commit and push verified slices only to approved repository | PARTIAL | Checkpoints through `5a007f98` are on the approved branch. Android build and device gates have not passed. No release. |
+| Commit and push verified slices only to approved repository | PARTIAL | The approved branch contains the implementation through `2454a883`. Android build and device gates have not passed. No release. |
 
 ## Session boundaries — highest priority
 
@@ -43,7 +45,7 @@
 | Separate site permissions and grants | MISSING | Site policies are not workspace grants. |
 | Separate downloads and metadata | MISSING | NinjaDownloadListener delegates to system DownloadManager. |
 | Separate preferences | PARTIAL | Session profiles hold proxy and privacy choices. General browser and site preferences are not partitioned. |
-| Separate proxy configuration | WORKS | `SessionProxyTest` covers HTTP/SOCKS5 endpoint validation and persistence by ID. Encrypted credential storage exists but is not covered by those tests. No editor or routing. |
+| Separate proxy configuration | WORKS | Configuration only: `SessionProxyTest` covers HTTP/SOCKS5 validation and persistence by ID. No editor. `ProxyRouter` uses the endpoint, not the stored credentials. |
 | Separate privacy configuration | WORKS | Storage and rule calculation only: `SessionPrivacyTest` covers tracker, fingerprinting and WebRTC flags, inheritance and malformed settings. No browser enforcement demonstrated. |
 | Switch safely; restore tabs and state | PARTIAL | Host tests cover selection, stale writes and tab restoration. `BrowserApplication` requires a cold restart; no complete UI handoff or proof the outgoing process stopped. |
 | Clear one workspace without touching others | PARTIAL | `DeleteUtils` skips pending restarts and limits hard-coded legacy cleanup. No complete scoped clear or comparison of other sessions on device. |
@@ -59,7 +61,7 @@
 | Delete from manager | MISSING | `deleteInactive` handles archive records, keys and snapshots; no confirmed manager UI flow or full workspace wipe. |
 | Duplicate configuration only | MISSING | Allowlist non-sensitive settings; no secrets, browsing data or URLs. |
 | Switch from manager | MISSING | No tracked manager activity to invoke the restart-based switch from settings. |
-| Lock and unlock workspace | MISSING | Require authentication and revoke active access. |
+| Lock and unlock workspace | PARTIAL | `SessionLock` (`2454a883`) keeps per-ID salted PIN hashes and lock state in memory. It can verify, lock and unlock, but enrollment is lost when the process exits. No UI or browser access checks; locking does not revoke access. |
 | Per-session settings, privacy, proxy and Tor UI | MISSING | Stored options and a read-only status screen are not settings editors. |
 | Encrypt app-controlled sensitive data at rest | PARTIAL | `3a0d3eb4` adds AES-256-GCM for the registry, active selection, profiles, tab snapshots and optional proxy credentials. This does not cover shared databases or WebView storage. |
 | Android Keystore and secure credentials | PARTIAL | `SessionCipher.AndroidKeys` uses separate registry and per-profile aliases. Proxy secrets are bound to the profile and endpoint. No unlock requirement; real key lifecycle and invalidation unverified. |
@@ -74,21 +76,21 @@
 
 | Demand | Status | Evidence or outstanding work |
 | --- | --- | --- |
-| Block third-party trackers, scripts and domains | UNVERIFIED | Existing blocking code and the session tracker flag do not prove per-session filtering of subresources or redirects. |
-| Configurable fingerprinting defenses | PARTIAL | Privacy flags combine with site rules in host tests. No verified WebView application or measured effect. |
-| Limit WebRTC IP leaks where possible | UNVERIFIED | A saved WebRTC restriction is not an ICE policy. No controlled network observations. |
+| Block third-party trackers, scripts and domains | PARTIAL | `TrackerBlocker` (`11343e31`) matches third-party HTTP(S) requests against built-in domain rules. No session request interceptor calls it. Subresource and redirect blocking remain unverified. |
+| Configurable fingerprinting defenses | PARTIAL | `FingerprintGuard` (`72168f97`) maps privacy rules to requested canvas, WebGL and audio noise. No WebView script applies the noise; no measured effect. |
+| Limit WebRTC IP leaks where possible | PARTIAL | `FingerprintGuard` requests a peer-connection block and would deny page JavaScript if the block was not installed at document start. The browser neither installs that block nor calls the policy. No ICE or IP leak tests. |
 | DNS leak protection on supported routes | MISSING | Verify resolution path independently; document VPN requirements. |
-| SOCKS5 proxy | MISSING | Saved endpoints and optional credentials do not provide SOCKS5 routing or egress verification. |
-| HTTP proxy | MISSING | No HTTP proxy applied to WebView or native requests, even with settings saved. |
+| SOCKS5 proxy | PARTIAL | `ProxyRouter.buildConfig` constructs a `socks5://` rule for WebView. No live SOCKS5 connection, DNS path or egress verification. |
+| HTTP proxy | PARTIAL | A fake `ProxyController` received the expected `http://` rule in a host test. No real WebView traffic or proxy authentication verified. |
 | HTTPS proxy | MISSING | Verify transport to proxy, not just HTTPS destinations. |
-| Optional Tor | MISSING | Require live Tor service and route evidence. |
-| Apply proxy per workspace | MISSING | Gate first navigation, restored pages, popups and workers on route readiness. |
-| Avoid direct fallback on proxy or Tor failure | MISSING | Block protected requests when unsupported, unavailable or transitioning. |
+| Optional Tor | PARTIAL | `TorMode` (`f502f629`) checks for the expected Orbot route and a SOCKS5 greeting at `127.0.0.1:9050`. No browser caller or Tor control. A SOCKS reply does not establish Tor use. |
+| Apply proxy per workspace | PARTIAL | At cold start `BrowserApplication` sets or clears the bound profile’s WebView override. `BrowserActivity` waits for a decision before starting the browser (`6f763db1`). Legacy startup bypasses this gate. Restores, popups and workers need device tests. |
+| Avoid direct fallback on proxy or Tor failure | PARTIAL | `ProxyRouter` (`a69f0869`, `6f763db1`) adds no direct fallback. For a configured proxy, an unsupported provider or an exception during setup blocks browser startup. A missing callback leaves startup pending. The gate does not check reachability, Tor status or traffic after startup. |
 | Route or suspend native network work | MISSING | List updates use URLConnection; protected downloads must not use system manager. |
 | No unnecessary telemetry | UNVERIFIED | Audit outbound traffic; no automatic public IP probes. |
-| Clear identity status without false anonymity claims | PARTIAL | Dashboard strings separate saved settings from unknown network state. No verified navigation to the screen or observed identity. |
-| Dashboard: current route and proxy/Tor status | PARTIAL | `PrivacyDashboardActivity` and variant manifests exist. Saved proxy type is labeled unapplied; route and Tor are unknown. No live measurement. |
-| Dashboard: tracker statistics | MISSING | Dashboard says unavailable; no scoped counts. |
+| Clear identity status without false anonymity claims | PARTIAL | The startup screen distinguishes pending from blocked. Neither a successful override callback nor a saved setting identifies the actual exit IP. |
+| Dashboard: current route and proxy/Tor status | PARTIAL | `PrivacyDashboardActivity` reads saved settings, not `sessionRoute()`. Its HTTP/SOCKS5 strings still say the browser does not apply the setting, despite the startup override. Actual route and Tor use remain unknown. |
+| Dashboard: tracker statistics | MISSING | `TrackerBlocker` has per-instance totals and per-domain counts, but no session feeds them to the dashboard. It still reports statistics unavailable. |
 | Dashboard: privacy settings | MISSING | No interactive session privacy controls on the dashboard. |
 | Dashboard: potential IP leaks | MISSING | No IP leak measurement or leak panel; unknown route is not a leak test. |
 
@@ -106,15 +108,15 @@
 | Automated history, bookmark and app data isolation | PARTIAL | Host tests check profile metadata, settings and tabs. No Android history, bookmark, permission, download, export or database comparisons. |
 | Automated switching and restoration | PARTIAL | `SessionIsolationTest` reopens files, switches selections and verifies URLs and index. No real Android process restart or UI test. |
 | Automated clear and deletion isolation | PARTIAL | Host tests check inactive deletion, all four snapshot paths, survivor preservation, active deletion refusal and name reuse. No full clear/delete device tests. |
-| Automated proxy routing and IP leak checks | MISSING | Observe direct, proxy, failed route, Tor, DNS, WebRTC, native jobs and workers. |
+| Automated proxy routing and IP leak checks | PARTIAL | Three `ProxyRouterTest` host tests cover HTTP set/clear callback ordering, unsupported providers and a provider exception when clearing. No network traffic, DNS, Tor, WebRTC, worker or native leak checks. |
 | Automated crash recovery and data integrity | PARTIAL | Host tests reject invalid state and stale writes, and exercise retry on reopen after simulated key deletion failure or a blocked file. No real process-kill tests. |
-| Complete implementation without placeholder security | MISSING | Shared app storage, incomplete UI and deletion, missing routing and unverified runtime boundaries prevent an isolation guarantee. |
+| Complete implementation without placeholder security | MISSING | Shared storage, incomplete UI and deletion, unenforced policies and unverified traffic and session boundaries prevent an isolation guarantee. |
 | Architecture documentation | WORKS | ARCHITECTURE-ISOLATION.md tracks baseline, decision and gates. |
-| Security and isolation report | WORKS | The [security report](SECURITY-ISOLATION-REPORT.md) covers `d7668b64`. Its plaintext storage and snapshot retention findings predate `3a0d3eb4` and `5a007f98`; see the [mission report](MISSION-REPORT.md) for current evidence. |
-| Test results with OS and provider versions | PARTIAL | 17 host JUnit tests passed (9 isolation, 4 privacy, 4 proxy) with in-memory test keys. No device run; Android OS and WebView provider/version not measured. |
+| Security and isolation report | WORKS | The [security report](SECURITY-ISOLATION-REPORT.md) covers `d7668b64`. It predates archive encryption (`3a0d3eb4`), the snapshot deletion fix (`5a007f98`) and the WebView routing changes. |
+| Test results with OS and provider versions | PARTIAL | 20 host JUnit tests passed at `2454a883` (9 isolation, 4 privacy, 4 proxy settings, 3 routing). Direct JVM run with test keys and a fake controller, not Android instrumentation. No device OS or WebView provider/version recorded. |
 | Document known WebView limitations | WORKS | Architecture documents process, provider, routing and encryption constraints. |
 | Performance and memory analysis | MISSING | No device measurements yet. |
 | Update build configuration as needed | PARTIAL | Test dependencies added; the wrapper is not executable in Git. Invoking via `bash` did not produce a verified build. |
-| Compile debug APK and resolve errors before advancing | BROKEN | **APK BROKEN** — prior memory pressure reported; the recorded offline retry failed communicating with the Gradle daemon. No verified debug APK, install or launch. |
-| Final MISSION-REPORT.md with checklist evidence | PARTIAL | [Mission report](MISSION-REPORT.md) delivered for this checkpoint. Final acceptance and sign-off remain open. |
+| Compile debug APK and resolve errors before advancing | BROKEN | **APK BROKEN** — offline `assembleDebug` at `2454a883` failed with “Could not dispatch a message to the daemon.” No verified debug APK, install or launch. |
+| Final MISSION-REPORT.md with checklist evidence | PARTIAL | The [mission report](MISSION-REPORT.md) covers `d7668b64`. Its deletion, routing and test results are historical. Final acceptance and sign-off remain open. |
 | Clean committed tree and MISSION-DONE marker | MISSING | Do not mark the mission complete or release an APK while build, security and device gates are open. |
