@@ -60,6 +60,45 @@ public class SessionIsolationTest {
         return new SessionManager(new SessionStore(filesDir, noBackupDir, keys));
     }
 
+    @Test public void bookmarkFilesFollowStartupIdentityNotLabelOrPendingSelection() throws IOException {
+        SessionProfile bound = manager.profileForStartup().orElseThrow();
+        Path original = bound.bookmarkDatabase(noBackupDir);
+        assertEquals(noBackupDir, original.getParent());
+        Files.writeString(original, "A");
+
+        manager.switchTo(b.getId());
+        assertEquals(original, bound.bookmarkDatabase(noBackupDir));
+        Path other = reopen().profileForStartup().orElseThrow().bookmarkDatabase(noBackupDir);
+        assertNotEquals(original, other);
+        assertFalse(Files.exists(other));
+        Files.writeString(other, "B");
+        SessionProfile copy = store.duplicateConfiguration(a.getId(), "Same");
+        assertFalse(Files.exists(copy.bookmarkDatabase(noBackupDir)));
+
+        store.rename(a.getId(), "Renamed");
+        manager.switchTo(a.getId());
+        assertEquals("A", Files.readString(reopen().profileForStartup().orElseThrow().bookmarkDatabase(noBackupDir)));
+        assertEquals("B", Files.readString(other));
+        SessionProfile invalid = new SessionProfile("../invalid", "Same", "dir", 1);
+        assertThrows(IllegalArgumentException.class, () -> invalid.bookmarkDatabase(noBackupDir));
+    }
+
+    @Test public void retirementRemovesOnlyInactiveBookmarksAndSidecars() throws IOException {
+        Path active = a.bookmarkDatabase(noBackupDir);
+        Path inactive = b.bookmarkDatabase(noBackupDir);
+        List<String> suffixes = List.of("", "-journal", "-wal", "-shm");
+        for (String suffix : suffixes) {
+            Files.writeString(Path.of(active + suffix), "A");
+            Files.writeString(Path.of(inactive + suffix), "B");
+        }
+        assertThrows(IllegalStateException.class, () -> manager.deleteInactive(a.getId()));
+        manager.deleteInactive(b.getId());
+        for (String suffix : suffixes) {
+            assertEquals("A", Files.readString(Path.of(active + suffix)));
+            assertFalse(Files.exists(Path.of(inactive + suffix)));
+        }
+    }
+
     private static void assertProfile(SessionProfile actual, SessionProfile identity, String name,
                                       Optional<ProxySettings> proxy, PrivacySettings rules) {
         assertEquals(identity.getId(), actual.getId());
