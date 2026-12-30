@@ -1,20 +1,23 @@
 # SHS-FOSS mission checklist
 
-**Release readiness: incomplete.** The `ec1975e0` checkpoint contains the app and tests from `7ecf3db3` (architecture baseline `2ad183dc`). The [draft release notes](RELEASE-NOTES.md) describe the build, not a release or isolation sign-off.
+**Release readiness: blocked by launch failure.** The previous debug APK was reported installed but **BROKEN** on launch: the app closed immediately. The local rebuild below is **UNVERIFIED-ON-DEVICE**. No crash trace, Android version or WebView version is available to establish the specific cause. The [draft release notes](RELEASE-NOTES.md) and mission report describe earlier builds.
 
-**UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. Startup PIN, Orbot probe, WebView policy and per-profile records now have browser callers. A route callback, loopback reply or script registration is not verification of traffic or protection. Do not rely on these sessions to separate accounts or hide network identity.
+**Retest required:** install the rebuilt APK over the affected installation without clearing storage. Check cold launch, first tab, search, PIN and proxy gates, session restore and dashboard. Also check fresh installation and Android 10. If startup still fails, collect the AndroidRuntime exception and cause chain or the BrowserApplication/BrowserActivity startup error, with private data redacted. Do not rely on sessions to separate accounts or hide network identity.
 
 [Architecture and acceptance gates](ARCHITECTURE-ISOLATION.md) · [Performance plan](PERFORMANCE.md) · [Mission report](MISSION-REPORT.md) · [Historical security report](SECURITY-ISOLATION-REPORT.md) (`d7668b64`).
 
-`WORKS` means evidence for the stated scope only. `PARTIAL` means work remains. `BROKEN` means an observed failure. `MISSING` means the capability is absent. `UNVERIFIED` means the outcome is not established. All Android runtime behavior remains **UNVERIFIED-ON-DEVICE**, even where earlier host tests passed.
+`WORKS` means evidence for the stated scope only. `PARTIAL` means work remains. `BROKEN` means an observed failure. `MISSING` means the capability is absent. `UNVERIFIED` means the outcome is not established. Status counts below cover the original demands, not the separate launch blocker. Runtime behavior of the rebuild remains **UNVERIFIED-ON-DEVICE**.
 
 **86 demands:** 16 `WORKS`, 57 `PARTIAL`, 0 `BROKEN`, 2 `MISSING`, 11 `UNVERIFIED`.
 
 ## Test evidence
 
-- **2026-12-30 rerun at `ec1975e0`:** Gradle `:app:testDebugUnitTest` passed 41 tests (25 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) compiled separately only after local dependency alignment; it did not run.
-- **Earlier debug build:** `:app:assembleDebug` succeeded with Gradle 9.5.0, JDK 21, SDK 37 and Build Tools 37.0.0. One worker, 384 MiB Gradle heap, 128 MiB test heap. A local init script supplied missing offline test jars. [Build conditions and APK checksum](MISSION-REPORT.md#verification).
-- **Runtime:** The last recorded `adb devices` check listed no devices. No install, launch, UI, WebView provider, account isolation, traffic or device performance result. The build is not a release candidate.
+- **2026-12-30 local rebuild:** sourced `~/workspace/tools/android-env.sh` and ran `bash workspace/bookmark-compile-fix/serial-check.sh :app:testDebugUnitTest :app:assembleDebug --no-build-cache --no-problems-report` (offline, one worker, 384 MiB Gradle heap, 128 MiB test heap). Six XML reports: **45 passed**, 0 failed, 0 errors, 0 skipped (26 isolation, 5 privacy, 5 proxy settings, 5 router, 2 website DNS, 2 search).
+- **Artifact:** `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `5083d5578ed5f149e9128219ec0d3b87045d03744a070060716822c5c71c16f9`. `apksigner verify --verbose` verified v2. The packaged manifest declares BrowserApplication, BrowserActivity as launcher, Session Manager and Privacy Dashboard.
+- **Startup findings:** registry/Keystore failures could escape `attachBaseContext` before the activity appeared, as could a rejected WebView suffix. Content-capture calls required API 30 despite minSdk 29. The initial bookmark check could dereference a missing tab, but that exception was already caught. These are code findings, not a confirmed trace from the affected installation.
+- **Fallback:** failed identity or directory binding now opens a recovery screen, not shared storage. Proxy setup failures block navigation. With a verified binding and route, an unreadable tab snapshot allows a blank launcher tab without replacing the snapshot. Host tests cover rejection of a mismatched binding, damaged snapshot handling and a missing proxy API, not Android UI behavior.
+- **Search:** settings and runtime default to DuckDuckGo (No AI) (`https://noai.duckduckgo.com/?q=`); saved provider choices and custom searches remain available. Checked the preference mapping and packaged endpoint, not live searches.
+- **Runtime:** `adb devices` listed no targets. No local install, launch, instrumentation, WebView or network test was possible. The [Android probe](MISSION-REPORT.md#android-probe) was not run.
 
 ## Baseline and delivery order
 
@@ -123,6 +126,6 @@
 | Document known WebView limitations | WORKS | Architecture documents process, provider, routing and encryption constraints. |
 | Performance and memory analysis | PARTIAL | [Host probe](MISSION-REPORT.md#host-scaling) measures archive sizes and key lookups at 1/10/100 sessions. [Device plan](PERFORMANCE.md) remains unrun; no Android PSS or timing results. |
 | Update build configuration as needed | WORKS | SDK 37 and Build Tools 37.0.0 compiled locally. Wrapper invoked via `bash gradlew`; offline test dependencies supplied locally as documented below the build results in the mission report. |
-| Compile debug APK and resolve errors before advancing | WORKS | `:app:assembleDebug` succeeded locally. APK v2 signature verified. No install or launch verified. |
+| Compile debug APK and resolve errors before advancing | WORKS | `:app:assembleDebug` succeeded locally. APK v2 signature verified. Earlier launch reported broken; rebuild awaits device retest. |
 | Final MISSION-REPORT.md with checklist evidence | PARTIAL | [Report](MISSION-REPORT.md) covers the tested revision. Final device and security acceptance remain open. |
 | Clean committed tree and MISSION-DONE marker | MISSING | No completion marker. Security and device checks remain open; the release build still uses debug signing. |

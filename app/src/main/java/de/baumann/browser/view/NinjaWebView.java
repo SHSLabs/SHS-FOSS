@@ -109,7 +109,9 @@ public class NinjaWebView extends WebView implements AlbumController {
     private void configureCredentials() {
         if (((BrowserApplication) getContext().getApplicationContext()).usesLegacyDirectory()) return;
         setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        setImportantForContentCapture(IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            setImportantForContentCapture(IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        }
         setSaveEnabled(false);
         getSettings().setSavePassword(false);
         getSettings().setSaveFormData(false);

@@ -119,6 +119,23 @@ public final class SessionManager {
         }
     }
 
+    /** Empty means only the snapshot failed; a missing or changed binding still stops startup. */
+    public Optional<State> restoreBoundTabs(SessionProfile bound) throws IOException {
+        synchronized (SessionStore.LOCK) {
+            SessionArchive.Registry registry = store.archive.read();
+            SessionProfile active = find(registry, registry.active);
+            if (active == null || !bound.getId().equals(active.getId())
+                    || !bound.getDataDirName().equals(active.getDataDirName())) {
+                throw new IOException("Session changed");
+            }
+            try {
+                return Optional.of(readTabs(active));
+            } catch (IOException unreadable) {
+                return Optional.empty();
+            }
+        }
+    }
+
     public State switchTo(String id) throws IOException {
         return switchTo(id, null);
     }

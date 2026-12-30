@@ -4,9 +4,10 @@
 
     <!-- Search engine -->
     <string-array name="setting_entries_search_engine">
+        <item>DuckDuckGo (No AI)</item>
         <item>Startpage</item>
         <item>Startpage (de)</item>
-        <item>Duckduckgo</item>
+        <item>DuckDuckGo</item>
         <item>Searx</item>
         <item>Qwant</item>
         <item>Ecosia</item>
@@ -14,6 +15,7 @@
     </string-array>
 
     <string-array name="setting_values_search_engine">
+        <item>11</item>
         <item>0</item>
         <item>1</item>
         <item>4</item>

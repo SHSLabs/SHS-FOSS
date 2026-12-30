@@ -37,7 +37,7 @@ public final class ProxyRouter {
                     controller.clearProxyOverride(executor, ready);
                 }
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             route.complete(decide(requested, OverrideState.FAILED, Optional.empty()));
         }
         return route;

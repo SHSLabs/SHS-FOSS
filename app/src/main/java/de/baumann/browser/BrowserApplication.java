@@ -30,29 +30,29 @@ import de.baumann.browser.session.TrackerBlocker;
 public final class BrowserApplication extends Application {
     private SessionManager sessions;
     private SessionProfile boundProfile;
+    private boolean startupFailed;
     private final SessionLock lock = new SessionLock();
     private final TrackerBlocker trackerBlocker = new TrackerBlocker();
     private final MutableLiveData<ProxyRouter.Decision> sessionRoute = new MutableLiveData<>();
     private volatile boolean restartRequired;
     private final ExecutorService tabWrites = Executors.newSingleThreadExecutor();
     private State tabs;
+    private boolean preserveTabSnapshot;
 
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         // Application.onCreate is too late: a content provider could initialize WebView first.
-        sessions = new SessionManager(base);
         try {
-            boundProfile = sessions.profileForStartup(lock).orElse(null);
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot determine WebView session", e);
+            sessions = new SessionManager(base);
+            SessionProfile selected = sessions.profileForStartup(lock).orElse(null);
+            if (selected != null) WebView.setDataDirectorySuffix(selected.getDataDirName());
+            boundProfile = selected;
+        } catch (IOException | RuntimeException | LinkageError failure) {
+            // Unknown identity is not an empty registry. Never open the unsuffixed store here.
+            startupFailed = true;
+            Log.e("BrowserApplication", "Session startup failed", failure);
         }
-        if (boundProfile == null) return; // Original, unsuffixed store before enrollment only.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            throw new IllegalStateException("Isolated sessions require Android 9 or newer");
-        }
-        // A rejected or late binding must abort startup, never retry with shared storage.
-        WebView.setDataDirectorySuffix(boundProfile.getDataDirName());
     }
 
     @Override
@@ -86,8 +86,12 @@ public final class BrowserApplication extends Application {
         return boundProfile != null && boundProfile.getId().equals(id);
     }
 
+    public boolean sessionStartupFailed() {
+        return startupFailed;
+    }
+
     public boolean isSessionLocked() {
-        return boundProfile != null && lock.isLocked(boundProfile.getId());
+        return startupFailed || (boundProfile != null && lock.isLocked(boundProfile.getId()));
     }
 
     public boolean hasSessionPin() {
@@ -117,7 +121,7 @@ public final class BrowserApplication extends Application {
     }
 
     public boolean usesLegacyDirectory() {
-        return boundProfile == null;
+        return !startupFailed && boundProfile == null;
     }
 
     /** Use the same startup snapshot as the WebView directory, even while a switch is pending. */
@@ -179,8 +183,8 @@ public final class BrowserApplication extends Application {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             throw new IllegalStateException("Isolated sessions require Android 9 or newer");
         }
-        if (restartRequired) throw new IllegalStateException("Restart pending");
-        State target = sessions.switchTo(id, tabs);
+        if (restartRequired || isSessionLocked()) throw new IllegalStateException("Session unavailable");
+        State target = sessions.switchTo(id, preserveTabSnapshot ? null : tabs);
         if (isBound(target.profile())) return SwitchResult.ALREADY_ACTIVE;
         restartRequired = true;
         return SwitchResult.RESTART_REQUIRED;
@@ -195,15 +199,19 @@ public final class BrowserApplication extends Application {
     public synchronized State sessionTabs() throws IOException {
         if (restartRequired || isSessionLocked() || usesLegacyDirectory()) throw new IOException("No bound session");
         if (tabs == null) {
-            State restored = sessions.restoreTabs().orElseThrow(() -> new IOException("Missing session"));
-            if (!isBound(restored.profile())) throw new IOException("Session changed");
-            tabs = restored;
+            Optional<State> restored = sessions.restoreBoundTabs(boundProfile);
+            preserveTabSnapshot = restored.isEmpty();
+            tabs = restored.orElseGet(() -> new State(boundProfile, List.of(), 0));
         }
         return tabs;
     }
 
+    public synchronized boolean preservingTabSnapshot() {
+        return preserveTabSnapshot;
+    }
+
     public synchronized void saveSessionTabs(List<String> urls, int activeIndex) {
-        if (restartRequired || isSessionLocked() || usesLegacyDirectory()) return;
+        if (preserveTabSnapshot || restartRequired || isSessionLocked() || usesLegacyDirectory()) return;
         State snapshot = new State(boundProfile, urls, activeIndex);
         tabs = snapshot;
         tabWrites.execute(() -> {
@@ -211,7 +219,7 @@ public final class BrowserApplication extends Application {
             if (restartRequired) return;
             try {
                 sessions.saveTabs(snapshot);
-            } catch (IOException | IllegalStateException e) {
+            } catch (IOException | RuntimeException e) {
                 Log.w("BrowserApplication", "Could not save session tabs");
             }
         });

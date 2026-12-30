@@ -27,7 +27,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 import de.baumann.browser.R;
@@ -98,19 +97,22 @@ public class BrowserUnit {
             } else if (sp.getBoolean("searchEngineSwitch", false)) {
                 //if new switch_text_preference has never been used initialize the switch
                 return customSearchEngine + query;
-            } else {
-                final int i = Integer.parseInt(Objects.requireNonNull(sp.getString("sp_search_engine", "0")));
-                return switch (i) {
-                    case 0 -> "https://startpage.com/do/search?query=" + query;
-                    case 1 -> "https://startpage.com/do/search?lui=deu&language=deutsch&query=" + query;
-                    case 4 -> "https://duckduckgo.com/?q=" + query;
-                    case 6 -> "https://searx.be/?q=" + query;
-                    case 7 -> "https://www.qwant.com/?q=" + query;
-                    case 8 -> "https://www.ecosia.org/search?q=" + query;
-                    default -> "https://www.mojeek.com/search?q=" + query;
-                };
             }
+            return searchPrefix(sp.getString("sp_search_engine", "11")) + query;
         }
+    }
+
+    static String searchPrefix(String engine) {
+        return switch (engine) {
+            case "0" -> "https://startpage.com/do/search?query=";
+            case "1" -> "https://startpage.com/do/search?lui=deu&language=deutsch&query=";
+            case "4" -> "https://duckduckgo.com/?q=";
+            case "6" -> "https://searx.be/?q=";
+            case "7" -> "https://www.qwant.com/?q=";
+            case "8" -> "https://www.ecosia.org/search?q=";
+            case "10" -> "https://www.mojeek.com/search?q=";
+            default -> "https://noai.duckduckgo.com/?q=";
+        };
     }
 
     public static void clearBookmark(Context context) {

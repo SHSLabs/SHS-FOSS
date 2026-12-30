@@ -73,6 +73,13 @@ public class ProxyRouterTest {
     }
 
     @Test
+    public void missingProviderApiBlocksInsteadOfCrashingOrGoingDirect() {
+        assertEquals(BLOCK, ProxyRouter.apply(PROXIED, Runnable::run, () -> {
+            throw new NoSuchMethodError();
+        }).join());
+    }
+
+    @Test
     public void providerFailureBlocksEvenWhenClearing() {
         assertEquals(BLOCK, ProxyRouter.apply(Optional.empty(), Runnable::run, () -> {
             throw new IllegalStateException();

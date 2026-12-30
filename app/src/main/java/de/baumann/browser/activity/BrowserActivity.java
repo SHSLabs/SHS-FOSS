@@ -391,6 +391,18 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         // A restored Android view hierarchy may belong to the previous session.
         super.onCreate(browser.usesLegacyDirectory() ? savedInstanceState : null);
 
+        if (browser.sessionStartupFailed()) {
+            showStartupError(R.string.session_startup_error);
+            return;
+        }
+        try {
+            initializeBrowser();
+        } catch (RuntimeException | LinkageError failure) {
+            browserStartupFailed(failure);
+        }
+    }
+
+    private void initializeBrowser() {
         // 1. Basis-Initialisierungen & Themes
         activity = this;
         context = this;
@@ -446,6 +458,34 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         }
     }
 
+    private void browserStartupFailed(Throwable failure) {
+        Log.e("BrowserActivity", "Browser startup failed", failure);
+        if (dialogSearch != null) dialogSearch.dismiss();
+        if (dialogOverview != null) dialogOverview.dismiss();
+        contentFrame = null;
+        showStartupError(R.string.browser_startup_error);
+    }
+
+    private void showStartupError(int message) {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        TextView status = new TextView(this);
+        status.setGravity(Gravity.CENTER);
+        status.setText(message);
+        panel.addView(status);
+        Button close = new Button(this);
+        close.setText(R.string.menu_quit);
+        close.setOnClickListener(v -> {
+            // WebView directory selection can only be retried in a fresh process.
+            finishAndRemoveTask();
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
+        panel.addView(close);
+        setContentView(panel);
+    }
+
     private void promptUnlock() {
         EditText input = SessionManagerActivity.pinInput(this, R.string.session_pin);
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
@@ -490,12 +530,20 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             }
             try {
                 browser.sessionTabs();
-            } catch (IOException unreadable) {
-                status.setText(R.string.session_restore_error);
+            } catch (IOException | RuntimeException | LinkageError unreadable) {
+                Log.e("BrowserActivity", "Session restore failed", unreadable);
+                showStartupError(R.string.session_restore_error);
                 return;
             }
-            startBrowser();
-            if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) resumeBrowser();
+            try {
+                startBrowser();
+                if (browser.preservingTabSnapshot()) {
+                    android.widget.Toast.makeText(this, R.string.session_tabs_not_saved, android.widget.Toast.LENGTH_LONG).show();
+                }
+                if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) resumeBrowser();
+            } catch (RuntimeException | LinkageError failure) {
+                browserStartupFailed(failure);
+            }
         });
     }
 
@@ -583,7 +631,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         dialogOverview = builderOverview.create();
         bottom_navigation = dialogViewOverview.findViewById(R.id.bottom_navigation);
         Objects.requireNonNull(dialogOverview.getWindow()).setGravity(Gravity.BOTTOM);
-        dialogOverview.show();
+        dialogOverview.create();
 
         // Dialog: Suche
         final MaterialAlertDialogBuilder builderSearch = new MaterialAlertDialogBuilder(context);
@@ -591,7 +639,6 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         builderSearch.setView(dialogViewSearch);
         dialogSearch = builderSearch.create();
         Objects.requireNonNull(dialogSearch.getWindow()).setGravity(Gravity.BOTTOM);
-        dialogSearch.show();
 
         // 5. Download Receiver (Hier ist dein stabiler Snackbar-Code!)
         final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
@@ -612,15 +659,14 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
         initOmniBox();
         initSearchOnSite();
         initOverview();
-        hideSearch();
         restoreTabsIfNeeded();
 
         // 8. Zurück-Taste (OnBackPressed) Handler für moderne Geräte
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                // Ruft deine exakte Logik auf modernen Geräten auf
-                executeBackPressLogic();
+                if (contentFrame == null) finishAndRemoveTask();
+                else executeBackPressLogic();
             }
         });
     }
@@ -692,7 +738,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                     addAlbum(appName, url, isForeground);
                 }
             }
-        } catch (JSONException | IOException e) {
+        } catch (JSONException | IOException | ClassCastException e) {
             Log.w(TAG, "Cannot restore browser tabs");
         } finally {
             isRestoringTabs = false;
@@ -763,7 +809,12 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             finishAndRemoveTask();
             return;
         }
-        if (contentFrame != null) resumeBrowser();
+        if (contentFrame == null) return;
+        try {
+            resumeBrowser();
+        } catch (RuntimeException | LinkageError failure) {
+            browserStartupFailed(failure);
+        }
     }
 
     private void resumeBrowser() {
@@ -1132,7 +1183,8 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                 final RecordAction action = new RecordAction(context);
                 try {
                     action.open(true);
-                    final boolean isBookmarked = action.checkUrl(ninjaWebView.getUrl(), RecordUnit.TABLE_BOOKMARK);
+                    final boolean isBookmarked = currentAlbumController instanceof NinjaWebView tab
+                            && action.checkUrl(tab.getUrl(), RecordUnit.TABLE_BOOKMARK);
                     fab_overview.setIconResource(isBookmarked ? R.drawable.icon_bookmark_added : R.drawable.icon_bookmark);
                 } catch (final Exception e) {
                     Log.e(TAG, "Bookmark action error: " + e);
@@ -1420,7 +1472,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
                 final ColorStateList tint = (!TextUtils.isEmpty(s)) ? colorActive : colorInactive;
                 search_textField.setStartIconTintList(tint);
                 search_textField.setEndIconTintList(tint);
-                adapterSearch.getFilter().filter(s);
+                if (adapterSearch != null) adapterSearch.getFilter().filter(s);
             }
 
             @Override
@@ -2817,7 +2869,9 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             url = BrowserUnit.queryWrapper(context, url.trim());
             addAlbum(null, url, true);
         } else if (1 > BrowserContainer.size()) {
-            addAlbum(getString(R.string.app_name), sp.getString("favoriteURL", "https://codeberg.org/Gaukler_Faun/FOSS_Browser/wiki/Home"), true);
+            String home = browser.preservingTabSnapshot() ? "about:blank"
+                    : sp.getString("favoriteURL", "https://codeberg.org/Gaukler_Faun/FOSS_Browser/wiki/Home");
+            addAlbum(getString(R.string.app_name), home, true);
         }
 
         if (sp.getBoolean("start_overview", false)) showOverview();

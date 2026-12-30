@@ -500,7 +500,9 @@ public class NinjaWebViewClient extends WebViewClient {
             passInput.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         } else {
             dialogView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            dialogView.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                dialogView.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+            }
             userInput.setSaveEnabled(false);
             passInput.setSaveEnabled(false);
         }

@@ -399,6 +399,20 @@ public class SessionIsolationTest {
     }
 
     @Test
+    public void damagedStartupSnapshotCanBeSkippedOnlyForTheBoundSession() throws IOException {
+        assertTrue(manager.restoreBoundTabs(a).orElseThrow().urls().isEmpty());
+        byte[] damaged = {1, 2, 3};
+        Files.write(snapshot(a, ".enc"), damaged);
+        assertTrue(reopen().restoreBoundTabs(a).isEmpty());
+        assertThrows(IOException.class, () -> reopen().restoreBoundTabs(b));
+        SessionProfile mixed = new SessionProfile(a.getId(), "Same", b.getDataDirName(), a.getCreatedAt());
+        assertThrows(IOException.class, () -> reopen().restoreBoundTabs(mixed));
+        assertArrayEquals(damaged, Files.readAllBytes(snapshot(a, ".enc")));
+        keys.entries.clear();
+        assertThrows(IOException.class, () -> reopen().restoreBoundTabs(a));
+    }
+
+    @Test
     public void unreadableTargetDoesNotCommitSwitchOrSubstituteCurrentTabs() throws IOException {
         saveBothAndSelectB();
         Files.writeString(noBackupDir.resolve("tabs-" + a.getId() + ".enc"), "{");

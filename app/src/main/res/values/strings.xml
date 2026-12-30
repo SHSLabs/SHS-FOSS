@@ -5,6 +5,8 @@
     <string name="album_title_history">History</string>
     <string name="album_title_tab">Opened Tabs</string>
     <string name="app_cancel">Cancel</string>
+    <string name="session_startup_error">Could not open the session or its WebView storage. Browsing is paused to protect your data. Quit and reopen the app to retry.</string>
+    <string name="browser_startup_error">Could not start the browser. Check that Android System WebView is enabled and up to date, then quit and reopen the app.</string>
     <string name="session_route_pending">Applying session proxy settings…</string>
     <string name="session_route_blocked">Browsing blocked. The proxy override or Orbot SOCKS check failed.</string>
     <string name="session_pin">Session PIN (4–12 digits)</string>
@@ -21,7 +23,8 @@
     <string name="session_rtc">Restrict WebRTC (may disable JavaScript)</string>
     <string name="session_orbot">Use Orbot SOCKS5 on port 9050 (does not verify Tor)</string>
     <string name="session_policy_help">Changes apply on the next cold start. A failed Orbot check blocks browsing. Native traffic is not covered.</string>
-    <string name="session_restore_error">Cannot read this session’s saved tabs. Browsing stopped to preserve the snapshot.</string>
+    <string name="session_restore_error">Could not verify the active session. Quit and reopen the app to retry.</string>
+    <string name="session_tabs_not_saved">Could not restore tabs. New tabs will not be saved, so your previous tabs stay intact.</string>
     <string name="app_done">Done</string>
     <string name="app_error">Error</string>
     <string name="app_error_copy">Please select and copy text manually</string>

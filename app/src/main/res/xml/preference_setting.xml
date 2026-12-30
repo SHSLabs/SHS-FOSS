@@ -120,7 +120,7 @@
 
         <ListPreference
             android:icon="@drawable/icon_search"
-            android:defaultValue="0"
+            android:defaultValue="11"
             android:entries="@array/setting_entries_search_engine"
             android:entryValues="@array/setting_values_search_engine"
             android:key="sp_search_engine"
