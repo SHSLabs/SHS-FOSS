@@ -81,7 +81,8 @@ public class NinjaWebView extends WebView implements AlbumController {
 
     public boolean fingerPrintProtection;
     public boolean history;
-    public boolean adBlock;
+    // Updated by site preferences on the UI thread, read by shouldInterceptRequest.
+    public volatile boolean adBlock;
     public boolean javaScript;
     public boolean saveData;
     public boolean camera;

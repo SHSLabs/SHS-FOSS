@@ -43,11 +43,13 @@ import java.io.ByteArrayInputStream;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.activity.BrowserActivity;
 import de.baumann.browser.database.Record;
 import de.baumann.browser.database.RecordAction;
 import de.baumann.browser.database.RecordUnit;
+import de.baumann.browser.session.TrackerBlocker;
 import de.baumann.browser.unit.HelperUtils;
 import de.baumann.browser.unit.ReaderUtils;
 import de.baumann.browser.unit.TrackingUtils;
@@ -60,6 +62,7 @@ public class NinjaWebViewClient extends WebViewClient {
     private final Context context;
     private final SharedPreferences sp;
     private final AdBlock adBlock;
+    private final TrackerBlocker.Tab trackerTab;
 
     private View errorLayout;
     private ImageView errorIcon;
@@ -82,6 +85,7 @@ public class NinjaWebViewClient extends WebViewClient {
         this.context = ninjaWebView.getContext();
         this.sp = PreferenceManager.getDefaultSharedPreferences(context);
         this.adBlock = new AdBlock(context);
+        this.trackerTab = ((BrowserApplication) context.getApplicationContext()).newTrackerTab();
     }
 
     @Override
@@ -103,6 +107,8 @@ public class NinjaWebViewClient extends WebViewClient {
 
     @Override
     public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+        // Redirects and history traversal can change the top-level site.
+        trackerTab.setTopLevelUrl(url);
         super.doUpdateVisitedHistory(view, url, isReload);
         if (view instanceof NinjaWebView webView && isReaderUiEnabledForUrl(view.getContext(), url)) {
             ReaderUtils.hideWebViewForReader(webView, url);
@@ -113,7 +119,7 @@ public class NinjaWebViewClient extends WebViewClient {
 
     @Override
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
-
+        trackerTab.setTopLevelUrl(url);
         if (view instanceof NinjaWebView webView && isReaderUiEnabledForUrl(view.getContext(), url)) {
             ReaderUtils.hideWebViewForReader(webView, url);
         } else if (view instanceof NinjaWebView webView) {
@@ -268,7 +274,9 @@ public class NinjaWebViewClient extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         String url = request.getUrl().toString();
 
-        if (ninjaWebView.isAdBlock() && adBlock.isAd(url)) {
+        boolean siteAdBlock = ninjaWebView.isAdBlock();
+        if (trackerTab.shouldBlock(url, request.isForMainFrame(), siteAdBlock)
+                || (siteAdBlock && adBlock.isAd(url))) {
             return new WebResourceResponse(
                     "text/plain",
                     "UTF-8",

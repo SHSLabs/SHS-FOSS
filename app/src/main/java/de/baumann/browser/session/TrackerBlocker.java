@@ -34,11 +34,39 @@ public final class TrackerBlocker {
     private final Map<String, Long> blockedByDomain = new HashMap<>();
     private long blocked;
 
+    public Tab newTab(PrivacySettings privacy) {
+        return new Tab(privacy);
+    }
+
+    /** Only the counters are shared. Each WebView publishes its own page host to request threads. */
+    public final class Tab {
+        private final PrivacySettings privacy;
+        private volatile String pageHost;
+
+        private Tab(PrivacySettings privacy) {
+            this.privacy = privacy;
+        }
+
+        public void setTopLevelUrl(String url) {
+            pageHost = host(url);
+        }
+
+        public boolean shouldBlock(String requestUrl, boolean mainFrame, boolean siteAdBlock) {
+            return !mainFrame && privacy.shouldBlockTrackers(siteAdBlock)
+                    && shouldBlockForHost(requestUrl, pageHost);
+        }
+    }
+
     /**
      * Call once per subresource when blocking is enabled, never for a main-frame navigation.
      * Requires absolute HTTP(S) URLs. Unknown page origins cannot establish third-party status.
      */
     public boolean shouldBlock(String requestUrl, String topLevelUrl) {
+        return shouldBlockForHost(requestUrl, host(topLevelUrl));
+    }
+
+    private boolean shouldBlockForHost(String requestUrl, String page) {
+        if (page == null) return false;
         String domain = host(requestUrl);
         if (domain == null) return false;
 
@@ -49,8 +77,7 @@ public final class TrackerBlocker {
             domain = domain.substring(dot + 1);
         }
         String site = TRACKERS.get(domain);
-        String page = host(topLevelUrl);
-        if (page == null || page.equals(site) || page.endsWith("." + site)) return false;
+        if (page.equals(site) || page.endsWith("." + site)) return false;
 
         synchronized (this) {
             blockedByDomain.merge(domain, 1L, Long::sum);

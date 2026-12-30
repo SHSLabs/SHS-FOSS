@@ -19,11 +19,13 @@ import de.baumann.browser.session.ProxyRouter;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
 import de.baumann.browser.session.SessionProfile;
+import de.baumann.browser.session.TrackerBlocker;
 
 /** One immutable WebView directory for the lifetime of this process, including popups. */
 public final class BrowserApplication extends Application {
     private SessionManager sessions;
     private SessionProfile boundProfile;
+    private final TrackerBlocker trackerBlocker = new TrackerBlocker();
     private final MutableLiveData<ProxyRouter.Decision> sessionRoute = new MutableLiveData<>();
     private volatile boolean restartRequired;
     private final ExecutorService tabWrites = Executors.newSingleThreadExecutor();
@@ -68,6 +70,15 @@ public final class BrowserApplication extends Application {
     /** Use the same startup snapshot as the WebView directory, even while a switch is pending. */
     public PrivacySettings boundPrivacySettings() {
         return boundProfile == null ? PrivacySettings.INHERIT : boundProfile.getPrivacySettings();
+    }
+
+    /** Tabs share counts for this process only, never with the next selected session. */
+    public TrackerBlocker.Tab newTrackerTab() {
+        return trackerBlocker.newTab(boundPrivacySettings());
+    }
+
+    public TrackerBlocker.Stats trackerStats() {
+        return trackerBlocker.stats();
     }
 
     public boolean isRestartRequired() {
