@@ -193,7 +193,11 @@ final class SessionArchive {
         }
         Path plaintext = directory.resolve("tabs-" + id + ".json");
         Path encrypted = tabsFile(id);
-        for (Path path : new Path[]{plaintext, temp(plaintext), encrypted, temp(encrypted)}) {
+        Path bookmarks = SessionProfile.bookmarkDatabase(directory, id);
+        for (Path path : new Path[]{plaintext, temp(plaintext), encrypted, temp(encrypted), bookmarks,
+                bookmarks.resolveSibling(bookmarks.getFileName() + "-journal"),
+                bookmarks.resolveSibling(bookmarks.getFileName() + "-wal"),
+                bookmarks.resolveSibling(bookmarks.getFileName() + "-shm")}) {
             try {
                 Files.deleteIfExists(path);
             } catch (IOException e) {

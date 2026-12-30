@@ -1,5 +1,6 @@
 package de.baumann.browser.session;
 
+import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -40,6 +41,16 @@ public final class SessionProfile {
 
     public String getDataDirName() {
         return dataDirName;
+    }
+
+    /** Bookmarks follow the bound identity, not its display name or the next startup selection. */
+    public Path bookmarkDatabase(Path noBackupDir) {
+        return bookmarkDatabase(noBackupDir, id);
+    }
+
+    static Path bookmarkDatabase(Path noBackupDir, String id) {
+        if (id == null || !SessionJson.validId(id)) throw new IllegalArgumentException("Invalid session ID");
+        return noBackupDir.resolve("bookmarks-" + id + ".db");
     }
 
     public long getCreatedAt() {
