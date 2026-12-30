@@ -39,21 +39,36 @@ public final class SessionStore {
     }
 
     public SessionProfile create(String name) throws IOException {
+        SessionProfile profile = newProfile(name);
+        add(profile);
+        return profile;
+    }
+
+    /** Create an inactive session from privacy flags only. Never reuse the source profile or its routing. */
+    public SessionProfile duplicateConfiguration(String sourceId, String newName) throws IOException {
         synchronized (LOCK) {
-            SessionProfile profile = newProfile(name);
-            add(profile);
-            return profile;
+            Registry registry = archive.read();
+            PrivacySettings source = registry.profiles.get(registry.indexOf(sourceId)).getPrivacySettings();
+            // Explicit allowlist: new profile fields must not become copyable by default.
+            PrivacySettings rules = new PrivacySettings(source.blockTrackers(),
+                    source.reduceFingerprinting(), source.restrictWebRtc());
+            SessionProfile copy = newProfile(newName).withPrivacySettings(rules);
+            insert(registry, copy);
+            return copy;
         }
     }
 
     // No bulk replacement: removing an identity must go through key revocation.
     void add(SessionProfile profile) throws IOException {
         synchronized (LOCK) {
-            Registry registry = archive.read();
-            registry.profiles.add(profile);
-            SessionJson.validate(registry.profiles);
-            archive.insert(registry, profile.getId());
+            insert(archive.read(), profile);
         }
+    }
+
+    private void insert(Registry registry, SessionProfile profile) throws IOException {
+        registry.profiles.add(profile);
+        SessionJson.validate(registry.profiles);
+        archive.insert(registry, profile.getId());
     }
 
     /** Only the label changes. The directory and tab snapshot remain keyed by the same identity. */

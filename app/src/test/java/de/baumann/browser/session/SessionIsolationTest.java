@@ -88,6 +88,50 @@ public class SessionIsolationTest {
     }
 
     @Test
+    public void duplicateCopiesOnlyPrivacyFlagsAndLeavesTheSourceActive() throws IOException {
+        ProxyCredentials credentials = new ProxyCredentials("private-user", "private-password");
+        store.setProxySettings(a.getId(), PROXY_A, credentials);
+        manager.saveTabs(new State(a, TABS_A, 1));
+
+        SessionProfile copy = store.duplicateConfiguration(a.getId(), "Fresh");
+        assertNotEquals(a.getId(), copy.getId());
+        assertNotEquals(a.getDataDirName(), copy.getDataDirName());
+        assertEquals("session_" + copy.getId(), copy.getDataDirName());
+        assertFalse(copy.getProxySettings().isPresent());
+        assertEquals(RULES_A, copy.getPrivacySettings());
+        assertTrue(store.getProxyCredentials(copy.getId()).isEmpty());
+        assertEquals(Optional.of(credentials), store.getProxyCredentials(a.getId()));
+
+        SessionManager restarted = reopen();
+        State source = restarted.restoreTabs().orElseThrow();
+        assertProfile(source.profile(), a, "Same", Optional.of(PROXY_A), RULES_A);
+        assertEquals(TABS_A, source.urls());
+        assertEquals(1, source.activeIndex());
+        State empty = restarted.switchTo(copy.getId());
+        assertProfile(empty.profile(), copy, "Fresh", Optional.empty(), RULES_A);
+        assertTrue(empty.urls().isEmpty());
+        assertEquals(0, empty.activeIndex());
+    }
+
+    @Test
+    public void duplicateUsesInactiveSourceByIdAndSurvivesItsDeletion() throws IOException {
+        SessionProfile copy = store.duplicateConfiguration(b.getId(), "Other");
+        store.setPrivacySettings(b.getId(), INHERIT);
+        manager.deleteInactive(b.getId());
+        assertEquals(a.getId(), reopen().profileForStartup().orElseThrow().getId());
+        assertProfile(reopen().switchTo(copy.getId()).profile(), copy, "Other", Optional.empty(), RULES_B);
+    }
+
+    @Test
+    public void duplicateRejectsUnknownSourceAndBlankNameWithoutWriting() throws IOException {
+        Path registry = noBackupDir.resolve("sessions.enc");
+        byte[] original = Files.readAllBytes(registry);
+        assertThrows(IllegalArgumentException.class, () -> store.duplicateConfiguration("missing", "Copy"));
+        assertThrows(IOException.class, () -> store.duplicateConfiguration(a.getId(), "  "));
+        assertArrayEquals(original, Files.readAllBytes(registry));
+    }
+
+    @Test
     public void duplicateIdsOrDirectoriesCannotReplaceTheRegistry() throws IOException {
         Path registry = noBackupDir.resolve("sessions.enc");
         byte[] original = Files.readAllBytes(registry);
