@@ -1,6 +1,6 @@
 # SHS-FOSS mission checklist
 
-**Incomplete: local checkpoint based on `e7388785`** (architecture baseline `2ad183dc`). Debug APK assembled locally. No release or isolation sign-off.
+**Incomplete: local checkpoint based on `7e43af31`** (architecture baseline `2ad183dc`). Debug APK rebuilt locally. No release or isolation sign-off.
 
 **UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. Startup PIN, Orbot probe, WebView policy and per-profile records now have browser callers. A route callback, loopback reply or script registration is not verification of traffic or protection. Do not rely on these sessions to separate accounts or hide network identity.
 
@@ -8,11 +8,11 @@
 
 `WORKS` means evidence for the stated scope only. `PARTIAL` means work remains. `BROKEN` means an observed failure. `MISSING` means the capability is absent. `UNVERIFIED` means the outcome is not established. All Android runtime behavior remains **UNVERIFIED-ON-DEVICE**, even where earlier host tests passed.
 
-**86 demands:** 16 `WORKS`, 53 `PARTIAL`, 0 `BROKEN`, 6 `MISSING`, 11 `UNVERIFIED`.
+**86 demands:** 16 `WORKS`, 57 `PARTIAL`, 0 `BROKEN`, 2 `MISSING`, 11 `UNVERIFIED`.
 
 ## Test evidence
 
-- **2026-12-30:** Direct JUnit passed 33 tests before edits and 37 after edits with a 128 MiB heap. Gradle `:app:testDebugUnitTest` independently passed the same 37 (23 isolation, 5 privacy, 5 proxy settings, 4 router), zero failures, errors or skips.
+- **2026-12-30:** Gradle `:app:testDebugUnitTest` passed 39 tests (23 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) is not included.
 - **Debug build:** `:app:assembleDebug` succeeded with Gradle 9.5.0, JDK 21, SDK 37 and Build Tools 37.0.0. One worker, 384 MiB Gradle heap, 128 MiB test heap. A local init script supplied missing offline test jars. [Build conditions and APK checksum](MISSION-REPORT.md#verification).
 - **Runtime:** `adb devices` listed no devices. No install, launch, UI, WebView provider, account isolation, traffic or device performance result. The build is not a release candidate.
 
@@ -38,8 +38,8 @@
 | Preserve legacy data exclusively in original workspace | PARTIAL | The archive imports legacy session metadata and tab files, not the original unsuffixed WebView data. Access to that data after enrollment and recovery remain unverified. |
 | Prevent cross-session reads and writes on all normal entry points | PARTIAL | Selected tab writes and some lifecycle paths are guarded. Verify exported entries, popups, services, restores and callbacks across restarts. |
 | Independent tabs and selected tab | PARTIAL | `SessionManager.State` persists URL lists and selected index by ID. Host round trips pass; `BrowserActivity` save/restore is unverified on Android. |
-| Separate cookies | UNVERIFIED | Named profiles request distinct WebView directories. No provider cookie read/write or download test. |
-| Independent same-site logins and tokens | UNVERIFIED | No two-account login, logout or token separation evidence for a real WebView. |
+| Separate cookies | UNVERIFIED | Named profiles request distinct WebView directories. A cookie probe exists but has not run on Android; downloads also remain unverified. |
+| Independent same-site logins and tokens | UNVERIFIED | The local fixture defines two accounts and a logout check. No WebView result for login, logout or token separation. |
 | Separate saved passwords | PARTIAL | Named `NinjaWebView` requests no password/form saving; HTTP auth fields disable state saving. These deprecated WebSettings calls do not establish provider behavior. No per-session password vault. |
 | Separate autofill | PARTIAL | Named WebViews and HTTP auth dialogs request exclusion from autofill and content capture. External providers, keyboards and other input surfaces unverified. |
 | Separate bookmarks | PARTIAL | `RecordHelper` uses `BrowserApplication.recordDatabase()` for the immutable bound ID under no-backup storage. Legacy keeps Ninja4.db. Need SQLite A/B, export and restore checks. |
@@ -54,7 +54,7 @@
 | Separate proxy configuration | WORKS | Configuration only: host tests cover HTTP, HTTPS and SOCKS5 persistence by ID. The active-session editor supports endpoint replacement and removal. `ProxyRouter` does not use stored credentials. |
 | Separate privacy configuration | WORKS | Configuration only: `SessionPrivacyTest` covers per-ID flags, inheritance and malformed settings. The WebView client reads the tracker policy for the startup profile. `NinjaWebView` requests fingerprinting and WebRTC controls. Their effect is unverified. |
 | Switch safely; restore tabs and state | PARTIAL | Host tests cover selection, stale writes and tab restoration. `BrowserApplication` requires a cold restart; no complete UI handoff or proof the outgoing process stopped. |
-| Clear one workspace without touching others | PARTIAL | `DeleteUtils` skips pending restarts and limits hard-coded legacy cleanup. No complete scoped clear or comparison of other sessions on device. |
+| Clear one workspace without touching others | PARTIAL | `DeleteUtils` skips locked or restart-pending sessions. For a full named-session clear on supported providers, it clears bound records, HTTP auth and geolocation grants and requests WebView browsing data deletion. No device evidence of completion or preservation of other profiles. |
 | Delete one workspace without touching others | PARTIAL | `5a007f98` fixes the retained tab snapshot in host tests. Deleting inactive A removes its snapshot files and preserves B’s encrypted snapshot byte-for-byte. WebView and shared app data removal remain unverified. |
 
 ## Session manager and security
@@ -85,7 +85,7 @@
 | Block third-party trackers, scripts and domains | PARTIAL | `NinjaWebViewClient.shouldInterceptRequest` (`54a41328`) returns an empty response for third-party HTTP(S) subresources matching `TrackerBlocker` rules when session or site blocking is enabled. The tracker check skips main frames and unknown page hosts. Redirects, workers and blocking on device remain unverified. |
 | Configurable fingerprinting defenses | PARTIAL | `FingerprintGuard` (`72168f97`) maps privacy rules to requested canvas, WebGL and audio noise. `TrackingUtils` attempts to register a document-start script. No measured effect. |
 | Limit WebRTC IP leaks where possible | PARTIAL | `NinjaWebView` gates page JavaScript on registration of a document-start script when WebRTC restriction is requested. Registration does not prove the block works. No ICE or IP leak tests. |
-| DNS leak protection on supported routes | MISSING | Verify resolution path independently; document VPN requirements. |
+| DNS leak protection on supported routes | PARTIAL | `WebsiteDns` suppresses the website-info dialog’s native lookup in named sessions and during restart. This covers one lookup only. WebView, proxy and Tor DNS paths remain unverified. |
 | SOCKS5 proxy | PARTIAL | `ProxyRouter.buildConfig` constructs a `socks5://` rule for WebView. No live SOCKS5 connection, DNS path or egress verification. |
 | HTTP proxy | PARTIAL | A fake `ProxyController` received the expected `http://` rule in a host test. No real WebView traffic or proxy authentication verified. |
 | HTTPS proxy | PARTIAL | `ProxyRouterTest` checks one `https://` proxy rule with IPv6, callback gating and unsupported provider refusal. Verify provider support, TLS to the proxy, certificate handling and egress on device. |
@@ -108,9 +108,9 @@
 | Optimize RAM and storage on low-end devices | UNVERIFIED | Measure cold start, switch p50/p95, PSS and disk for 1/10/100 workspaces. |
 | Preserve tabs, bookmarks, downloads, adblock, settings, navigation and UI | UNVERIFIED | Run regressions including gestures, reader, media and backup. |
 | Avoid unnecessary dependencies and rewrites | WORKS | Dependency diff from `2ad183dc` adds only test-scoped JUnit and Android JSON to `app/build.gradle`; no new runtime library. |
-| Automated cookie and login A/B isolation | MISSING | Same controlled origin, distinct accounts, verify both directions. |
-| Automated LocalStorage and IndexedDB isolation | MISSING | Write/read/mutate distinct markers; compare after restart. |
-| Automated worker and cache isolation | MISSING | Inspect Cache Storage and HTTP cache independently. |
+| Automated cookie and login A/B isolation | PARTIAL | `app/src/androidTest/` includes a same-origin fixture for visible cookies, HttpOnly login and logout across cold starts. Not run. [Runner limitation](MISSION-REPORT.md#android-probe). |
+| Automated LocalStorage and IndexedDB isolation | PARTIAL | `probe.html` writes distinct markers, changes A and checks both profiles after switches. No device result. |
+| Automated worker and cache isolation | PARTIAL | The probe checks service worker identity, Cache Storage markers and HTTP cache hits separately. The runner cannot reach the post-clear checks. No device result. |
 | Automated history, bookmark and app data isolation | PARTIAL | Host tests cover bookmark path selection, inactive database and sidecar removal and private download files. These are not live Android SQLite, history or UI tests. |
 | Automated switching and restoration | PARTIAL | `SessionIsolationTest` reopens files, switches selections and verifies URLs and index. No real Android process restart or UI test. |
 | Automated clear and deletion isolation | PARTIAL | Host tests cover target PIN, inactive deletion, snapshots, downloads, database files, survivor preservation, active refusal and name reuse. Full device clear/delete remains unverified. |
