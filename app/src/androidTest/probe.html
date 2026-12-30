@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Running isolation checks</title>
+<script>
+const step = Number(new URLSearchParams(location.search).get('step'));
+const account = step % 2 ? 'A' : 'B';
+
+function check(actual, expected, label) {
+    if (actual !== expected) throw Error(label + ' mismatch');
+}
+
+async function request(path, options) {
+    const response = await fetch(path, options);
+    if (!response.ok) throw Error(path + ' returned ' + response.status);
+    return response.text();
+}
+
+async function database() {
+    return new Promise((resolve, reject) => {
+        const open = indexedDB.open('isolation', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('markers');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => resolve(open.result);
+    });
+}
+
+function transaction(db, marker) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('markers', marker ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('markers');
+        const op = marker ? store.put(marker, 'key') : store.get('key');
+        tx.oncomplete = () => resolve(op.result);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+async function verifyStorage(db, marker) {
+    check(localStorage.getItem('key'), marker ?? null, 'LocalStorage');
+    check(await transaction(db), marker, 'IndexedDB');
+    const cached = await caches.match('/marker', {cacheName: 'isolation'});
+    check(await cached?.text(), marker, 'Cache Storage');
+    const registration = await navigator.serviceWorker.getRegistration('/worker/');
+    if (!marker) {
+        check(registration, undefined, 'empty worker scope');
+        return;
+    }
+    const worker = registration.active;
+    check(worker.scriptURL, location.origin + '/worker/' + account + '.js', 'worker URL');
+    const reply = new Promise(resolve => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = event => resolve(event.data);
+        worker.postMessage('identify', [channel.port2]);
+    });
+    check(await reply, account, 'worker reply');
+}
+
+async function seedWorker() {
+    const registration = await navigator.serviceWorker.register('/worker/' + account + '.js');
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (worker.state !== 'activated') await new Promise((resolve, reject) => {
+        worker.onstatechange = () => {
+            if (worker.state === 'activated') resolve();
+            if (worker.state === 'redundant') reject(Error('worker failed to install'));
+        };
+    });
+}
+
+async function verifyLogin(expected) {
+    check(document.cookie, expected ? 'profile=' + expected : '', 'visible cookies');
+    check(await request('/whoami'), expected, 'server login');
+}
+
+async function run() {
+    const db = await database();
+    const fresh = step <= 2;
+    await verifyLogin(fresh || step === 5 ? '' : account);
+    await verifyStorage(db, fresh ? undefined : step === 5 ? 'A2' : account);
+    if (fresh) {
+        await request('/login/' + account, {method: 'POST'});
+        await verifyLogin(account);
+        await seedWorker();
+    }
+    // The server rejects a second network fetch per account. The worker cannot control /probe.
+    check(await request('/http-cache'), account, 'HTTP cache');
+    if (step === 3) {
+        await request('/logout', {method: 'POST'});
+        await verifyLogin('');
+    }
+    if (fresh || step === 3) {
+        const marker = fresh ? account : 'A2';
+        localStorage.setItem('key', marker);
+        await transaction(db, marker);
+        const cache = await caches.open('isolation');
+        await cache.put('/marker', new Response(marker));
+        await verifyStorage(db, marker);
+    }
+    db.close();
+}
+
+run().then(() => document.title = 'SHS:pass-' + step,
+           error => document.title = 'SHS:fail-' + step + ' ' + error.message);
+</script>

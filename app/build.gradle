@@ -13,6 +13,7 @@ android {
 
     defaultConfig {
         applicationId "de.baumann.browser"
+        testInstrumentationRunner 'de.baumann.browser.IsolationRunner'
         minSdk 29
         targetSdk 37
 

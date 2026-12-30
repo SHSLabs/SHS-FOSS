@@ -18,9 +18,9 @@ import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.net.InetAddress;
-import java.net.URL;
 import java.util.Objects;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.unit.HelperUtils;
 
@@ -139,9 +139,10 @@ public class DialogWebsiteInfo {
         if (url.startsWith("http")) {
             new Thread(() -> {
                 try {
-                    String host = new URL(url).getHost();
-                    if (host.endsWith(".local") || host.endsWith(".onion")) {
-                        ipAddressV4 = "Local / Tor Network";
+                    BrowserApplication app = (BrowserApplication) context.getApplicationContext();
+                    String host = WebsiteDns.lookupHost(url, app.allowsLegacyServices());
+                    if (host == null) {
+                        ipAddressV4 = "N/A";
                         ipAddressV6 = "N/A";
                     } else {
                         InetAddress[] addresses = InetAddress.getAllByName(host);
