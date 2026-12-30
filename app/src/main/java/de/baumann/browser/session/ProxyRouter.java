@@ -1,15 +1,47 @@
 package de.baumann.browser.session;
 
 import androidx.webkit.ProxyConfig;
+import androidx.webkit.ProxyController;
+import androidx.webkit.WebViewFeature;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
-/** WebView routing policy only. The caller must apply the override and enforce the decision. */
+/** WebView routing for the session bound to this process. */
 public final class ProxyRouter {
     public enum Decision { DIRECT, PROXY, BLOCK }
     public enum OverrideState { UNSUPPORTED, PENDING, FAILED, READY }
 
     private ProxyRouter() {}
+
+    /** No navigation decision is published until the provider finishes applying this route. */
+    public static CompletableFuture<Decision> apply(Optional<ProxySettings> requested, Executor executor) {
+        return apply(requested, executor, () -> WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+                ? ProxyController.getInstance() : null);
+    }
+
+    static CompletableFuture<Decision> apply(Optional<ProxySettings> requested, Executor executor,
+                                             Supplier<ProxyController> provider) {
+        CompletableFuture<Decision> route = new CompletableFuture<>();
+        try {
+            ProxyController controller = provider.get();
+            if (controller == null) {
+                route.complete(decide(requested, OverrideState.UNSUPPORTED, Optional.empty()));
+            } else {
+                Runnable ready = () -> route.complete(decide(requested, OverrideState.READY, requested));
+                if (requested.isPresent()) {
+                    controller.setProxyOverride(buildConfig(requested.get()), executor, ready);
+                } else {
+                    controller.clearProxyOverride(executor, ready);
+                }
+            }
+        } catch (RuntimeException e) {
+            route.complete(decide(requested, OverrideState.FAILED, Optional.empty()));
+        }
+        return route;
+    }
 
     /** One rule for all schemes, without a direct fallback or implicit loopback bypass. */
     public static ProxyConfig buildConfig(ProxySettings settings) {

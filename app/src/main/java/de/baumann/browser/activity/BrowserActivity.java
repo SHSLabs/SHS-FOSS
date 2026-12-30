@@ -82,6 +82,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.widget.NestedScrollView;
+import androidx.lifecycle.Lifecycle;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -130,6 +131,7 @@ import de.baumann.browser.database.FaviconHelper;
 import de.baumann.browser.database.Record;
 import de.baumann.browser.database.RecordAction;
 import de.baumann.browser.database.RecordUnit;
+import de.baumann.browser.session.ProxyRouter;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.unit.CustomItemsUtils;
 import de.baumann.browser.unit.HelperUtils;
@@ -424,6 +426,28 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
         // 3. UI-Layout & Kantenloses Design (Edge-to-Edge)
         EdgeToEdge.enable(this);
+        requestCameraPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), this::startCustomFileChooser);
+        if (browser.usesLegacyDirectory()) {
+            startBrowser();
+            return;
+        }
+
+        // Keep tabs, external intents and popup-capable UI behind the same startup gate.
+        TextView status = new TextView(this);
+        status.setGravity(Gravity.CENTER);
+        status.setText(R.string.session_route_pending);
+        setContentView(status);
+        browser.sessionRoute().observe(this, decision -> {
+            if (decision == ProxyRouter.Decision.BLOCK) {
+                status.setText(R.string.session_route_blocked);
+            } else if (!browser.isRestartRequired() && !isFinishing()) {
+                startBrowser();
+                if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) resumeBrowser();
+            }
+        });
+    }
+
+    private void startBrowser() {
         setContentView(R.layout.activity_main);
         contentFrame = findViewById(R.id.main_content);
 
@@ -435,8 +459,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             return insets;
         });
 
-        // 4. Launcher & Dialoge initialisieren
-        requestCameraPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), this::startCustomFileChooser);
+        // 4. Dialoge initialisieren
 
         // Dialog: Übersicht
         final MaterialAlertDialogBuilder builderOverview = new MaterialAlertDialogBuilder(context);
@@ -596,6 +619,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
     @SuppressLint("GestureBackNavigation")
     @Override
     public boolean dispatchKeyEvent(final android.view.KeyEvent event) {
+        if (contentFrame == null) return super.dispatchKeyEvent(event);
         if (KeyEvent.KEYCODE_BACK == event.getKeyCode()) {
             if (KeyEvent.ACTION_UP == event.getAction()) {
                 // Führe die Browser-Logik aus
@@ -622,6 +646,10 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
             finishAndRemoveTask();
             return;
         }
+        if (contentFrame != null) resumeBrowser();
+    }
+
+    private void resumeBrowser() {
         if (1 == sp.getInt("restart_changed", 1)) {
             triggerRebirth(context);
         }
@@ -640,7 +668,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
     @Override
     protected void onStop() {
-        if (!isFinishing()) {
+        if (contentFrame != null && !isFinishing()) {
             saveTabs();
         }
         super.onStop();
@@ -649,6 +677,10 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
     @Override
     public void onDestroy() {
+        if (contentFrame == null) {
+            super.onDestroy();
+            return;
+        }
         Context appContext = getApplicationContext();
         if (!browser.isRestartRequired()) DeleteUtils.checkAndExecuteAutoDelete(appContext);
 
@@ -669,6 +701,7 @@ public class BrowserActivity extends AppCompatActivity implements BrowserControl
 
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent event) {
+        if (contentFrame == null) return super.onKeyDown(keyCode, event);
         if (KeyEvent.KEYCODE_MENU == keyCode) {
             String urlWithoutReaderTag = ReaderUtils.stripReaderTag(ninjaWebView.getUrl());
             showOverflow(null, 0, ninjaWebView.getTitle(), urlWithoutReaderTag, null, null, 0);

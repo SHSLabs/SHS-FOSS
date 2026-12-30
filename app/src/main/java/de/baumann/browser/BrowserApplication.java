@@ -6,12 +6,16 @@ import android.os.Build;
 import android.util.Log;
 import android.webkit.WebView;
 
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.baumann.browser.session.PrivacySettings;
+import de.baumann.browser.session.ProxyRouter;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
 import de.baumann.browser.session.SessionProfile;
@@ -20,6 +24,7 @@ import de.baumann.browser.session.SessionProfile;
 public final class BrowserApplication extends Application {
     private SessionManager sessions;
     private SessionProfile boundProfile;
+    private final MutableLiveData<ProxyRouter.Decision> sessionRoute = new MutableLiveData<>();
     private volatile boolean restartRequired;
     private final ExecutorService tabWrites = Executors.newSingleThreadExecutor();
     private State tabs;
@@ -40,6 +45,20 @@ public final class BrowserApplication extends Application {
         }
         // A rejected or late binding must abort startup, never retry with shared storage.
         WebView.setDataDirectorySuffix(boundProfile.getDataDirName());
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // A switch takes effect here, never in the outgoing WebView process.
+        if (boundProfile != null) {
+            ProxyRouter.apply(boundProfile.getProxySettings(), getMainExecutor())
+                    .thenAccept(sessionRoute::setValue);
+        }
+    }
+
+    public LiveData<ProxyRouter.Decision> sessionRoute() {
+        return sessionRoute;
     }
 
     public boolean usesLegacyDirectory() {

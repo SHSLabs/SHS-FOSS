@@ -5,6 +5,8 @@
     <string name="album_title_history">History</string>
     <string name="album_title_tab">Opened Tabs</string>
     <string name="app_cancel">Cancel</string>
+    <string name="session_route_pending">Applying session proxy settings…</string>
+    <string name="session_route_blocked">Browsing blocked. WebView could not apply this session’s proxy settings.</string>
     <string name="app_done">Done</string>
     <string name="app_error">Error</string>
     <string name="app_error_copy">Please select and copy text manually</string>
