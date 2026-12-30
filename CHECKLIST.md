@@ -1,6 +1,6 @@
 # SHS-FOSS mission checklist
 
-**Incomplete: local checkpoint based on `7ecf3db3`** (architecture baseline `2ad183dc`). Debug APK rebuilt locally. No release or isolation sign-off.
+**Release readiness: incomplete.** The `ec1975e0` checkpoint contains the app and tests from `7ecf3db3` (architecture baseline `2ad183dc`). The [draft release notes](RELEASE-NOTES.md) describe the build, not a release or isolation sign-off.
 
 **UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. Startup PIN, Orbot probe, WebView policy and per-profile records now have browser callers. A route callback, loopback reply or script registration is not verification of traffic or protection. Do not rely on these sessions to separate accounts or hide network identity.
 
@@ -12,9 +12,9 @@
 
 ## Test evidence
 
-- **2026-12-30:** Gradle `:app:testDebugUnitTest` passed 41 tests (25 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) compiled separately only after local dependency alignment; it did not run.
-- **Debug build:** `:app:assembleDebug` succeeded with Gradle 9.5.0, JDK 21, SDK 37 and Build Tools 37.0.0. One worker, 384 MiB Gradle heap, 128 MiB test heap. A local init script supplied missing offline test jars. [Build conditions and APK checksum](MISSION-REPORT.md#verification).
-- **Runtime:** `adb devices` listed no devices. No install, launch, UI, WebView provider, account isolation, traffic or device performance result. The build is not a release candidate.
+- **2026-12-30 rerun at `ec1975e0`:** Gradle `:app:testDebugUnitTest` passed 41 tests (25 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) compiled separately only after local dependency alignment; it did not run.
+- **Earlier debug build:** `:app:assembleDebug` succeeded with Gradle 9.5.0, JDK 21, SDK 37 and Build Tools 37.0.0. One worker, 384 MiB Gradle heap, 128 MiB test heap. A local init script supplied missing offline test jars. [Build conditions and APK checksum](MISSION-REPORT.md#verification).
+- **Runtime:** The last recorded `adb devices` check listed no devices. No install, launch, UI, WebView provider, account isolation, traffic or device performance result. The build is not a release candidate.
 
 ## Baseline and delivery order
 
@@ -24,10 +24,10 @@
 | Evaluate profile APIs vs process/data-directory isolation and document limits before coding | WORKS | Architecture decision at `2ad183dc`: one immutable directory per browser process; provider limitations documented. |
 | Identify security risks, blockers and incremental design | WORKS | Architecture: transition order, routing gaps, data controls and acceptance gates. |
 | Rename app to SHS-FOSS, preserve application ID | WORKS | Branding checkpoint `2ad183dc`; app/build.gradle retains de.baumann.browser. |
-| Full README, build instructions, limitations, upstream attribution and licence | WORKS | README.md at `2ad183dc` distinguishes current from planned features. |
-| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Historical only: `git ls-remote` previously confirmed `main` at `82f3ceec`. No remote check or push at this checkpoint. |
+| Full README, build instructions, limitations, upstream attribution and licence | WORKS | [README](README.md) covers Session Manager, Privacy Dashboard, WebView routing and unverified outcomes. |
+| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Historical evidence: `git ls-remote` confirmed `main` at `82f3ceec`. This does not establish the current remote revision. |
 | Maintain per-demand checklist with evidence | WORKS | This file; update in each implementation checkpoint. |
-| Commit and push verified slices only to approved repository | PARTIAL | No commit, push, remote verification or release this pass. Device checks remain open. |
+| Commit and push verified slices only to approved repository | PARTIAL | App and tests committed at `7ecf3db3`, evidence at `ec1975e0`. Publication of this revision is unconfirmed; device checks remain open. |
 
 ## Session boundaries — highest priority
 
@@ -124,5 +124,5 @@
 | Performance and memory analysis | PARTIAL | [Host probe](MISSION-REPORT.md#host-scaling) measures archive sizes and key lookups at 1/10/100 sessions. [Device plan](PERFORMANCE.md) remains unrun; no Android PSS or timing results. |
 | Update build configuration as needed | WORKS | SDK 37 and Build Tools 37.0.0 compiled locally. Wrapper invoked via `bash gradlew`; offline test dependencies supplied locally as documented below the build results in the mission report. |
 | Compile debug APK and resolve errors before advancing | WORKS | `:app:assembleDebug` succeeded locally. APK v2 signature verified. No install or launch verified. |
-| Final MISSION-REPORT.md with checklist evidence | PARTIAL | [Report](MISSION-REPORT.md) reconciled to the local tree. Final device and security acceptance remain open. |
-| Clean committed tree and MISSION-DONE marker | MISSING | Local changes only. Do not mark complete or release while security and device checks remain open. |
+| Final MISSION-REPORT.md with checklist evidence | PARTIAL | [Report](MISSION-REPORT.md) covers the tested revision. Final device and security acceptance remain open. |
+| Clean committed tree and MISSION-DONE marker | MISSING | No completion marker. Security and device checks remain open; the release build still uses debug signing. |

@@ -1,10 +1,12 @@
-# SHS-FOSS isolation mission: local checkpoint
+# SHS-FOSS isolation mission: release readiness
 
-**2026-12-30, local checkpoint `7ecf3db3`. Mission incomplete.** All 41 host tests passed and the debug APK was rebuilt. No Android target was attached. Installation, launch, account isolation and network privacy remain unverified. No commit, push, release or `MISSION-DONE` marker this pass.
+**2026-12-30 — UNVERIFIED-ON-DEVICE.** All 41 host tests passed again at `ec1975e0` (app and tests unchanged from `7ecf3db3`). Installation, launch, account isolation and network privacy have not been verified on Android. The [release notes](RELEASE-NOTES.md) are a draft; release and isolation sign-off remain open.
 
 The [86-demand checklist](CHECKLIST.md) records **16 WORKS, 57 PARTIAL, 0 BROKEN, 2 MISSING and 11 UNVERIFIED**. A passing build does not establish a security boundary. The [security report](SECURITY-ISOLATION-REPORT.md) describes an earlier revision, `d7668b64`; this report supersedes its build, deletion and routing status.
 
 ## Verification
+
+The latest run covered host tests only: `bash workspace/bookmark-compile-fix/serial-check.sh :app:testDebugUnitTest --rerun-tasks --no-build-cache --no-problems-report`. The APK, probe compilation and device listing below are earlier results, not part of this rerun.
 
 | Check | Result |
 | --- | --- |
@@ -13,11 +15,11 @@ The [86-demand checklist](CHECKLIST.md) records **16 WORKS, 57 PARTIAL, 0 BROKEN
 | Android probe compilation | `:app:compileDebugAndroidTestJavaWithJavac` failed on uncached dependencies offline, then passed with [local version alignment](#android-probe). Compile only. |
 | Android | `adb devices` returned no targets. No instrumentation, Android version, WebView package/version, UI screenshots or runtime network observations. |
 
-Local debug output: `app/build/outputs/apk/debug/app-debug.apk`. SHA-256: `393ca2c60fc58960b80b5dd3f391599cf48880187f029d9d72e2d3b4a504bb06`. This identifies this build only, not a release or a reproducibility guarantee.
+Earlier debug output: `app/build/outputs/apk/debug/app-debug.apk`. SHA-256: `393ca2c60fc58960b80b5dd3f391599cf48880187f029d9d72e2d3b4a504bb06`. This identifies this build only, not a release or a reproducibility guarantee.
 
 **Build conditions.** Linux, JDK 21, Gradle 9.5.0, SDK 37 and Build Tools 37.0.0. The launcher and Gradle JVM used `-Xmx384m -XX:+UseSerialGC -XX:ActiveProcessorCount=1` with Gradle instrumentation disabled and IPv4 preferred. One worker, test JVM capped at 128 MiB. Heap caps are not total process memory.
 
-The local invocation was `bash workspace/bookmark-compile-fix/serial-check.sh :app:testDebugUnitTest :app:assembleDebug --rerun-tasks --no-build-cache --no-problems-report --continue`. It runs `bash gradlew --offline --no-daemon --max-workers=1 --no-parallel --no-watch-fs` with a workspace-only init script requesting non-forked compilation, limiting the test JVM and adding flat directories for local JUnit 4.13.2, Hamcrest Core 1.3 and Android JSON jars. These workspace helpers and jars are not tracked. No project dependency changes. A fresh checkout with normal dependency resolution was not tested.
+The earlier combined invocation was `bash workspace/bookmark-compile-fix/serial-check.sh :app:testDebugUnitTest :app:assembleDebug --rerun-tasks --no-build-cache --no-problems-report --continue`. It runs `bash gradlew --offline --no-daemon --max-workers=1 --no-parallel --no-watch-fs` with a workspace-only init script requesting non-forked compilation, limiting the test JVM and adding flat directories for local JUnit 4.13.2, Hamcrest Core 1.3 and Android JSON jars. These workspace helpers and jars are not tracked. No project dependency changes. A fresh checkout with normal dependency resolution was not tested.
 
 ## Coverage and remaining limits
 
@@ -54,6 +56,6 @@ The offline compile could not resolve dependencies including `androidx.collectio
 
 ## Remaining acceptance gates
 
-Two demands remain `MISSING`: complete implementation and the clean committed completion marker. A/B automation remains `PARTIAL` until exercised on Android. The DNS guard covers only the website-info dialog, not route-wide DNS protection.
+Two demands remain `MISSING`: complete implementation and the `MISSION-DONE` completion marker. The release build in [app/build.gradle](app/build.gradle) still uses the debug signing configuration. Configure and verify release signing before distribution. A/B automation remains `PARTIAL` until exercised on Android. The DNS guard covers only the website-info dialog, not route-wide DNS protection.
 
 Resolve the instrumentation dependencies without local overrides, build the test APK and run the [A/B isolation and network checks](ARCHITECTURE-ISOLATION.md) on a fresh disposable Android install. Record OS and WebView versions and verify restart, clear, deletion, provider TLS and failure behavior, DNS, WebRTC, native jobs and browser regressions before reassessing release readiness.
