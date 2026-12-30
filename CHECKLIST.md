@@ -1,6 +1,6 @@
 # SHS-FOSS mission checklist
 
-**Incomplete: local checkpoint based on `7e43af31`** (architecture baseline `2ad183dc`). Debug APK rebuilt locally. No release or isolation sign-off.
+**Incomplete: local checkpoint based on `7ecf3db3`** (architecture baseline `2ad183dc`). Debug APK rebuilt locally. No release or isolation sign-off.
 
 **UNVERIFIED-ON-DEVICE** — no verified install, launch, account isolation or leak tests. Startup PIN, Orbot probe, WebView policy and per-profile records now have browser callers. A route callback, loopback reply or script registration is not verification of traffic or protection. Do not rely on these sessions to separate accounts or hide network identity.
 
@@ -12,7 +12,7 @@
 
 ## Test evidence
 
-- **2026-12-30:** Gradle `:app:testDebugUnitTest` passed 39 tests (23 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) is not included.
+- **2026-12-30:** Gradle `:app:testDebugUnitTest` passed 41 tests (25 isolation, 5 privacy, 5 proxy settings, 4 router, 2 website DNS), with 0 failures, 0 errors and 0 skips. The [Android probe](MISSION-REPORT.md#android-probe) compiled separately only after local dependency alignment; it did not run.
 - **Debug build:** `:app:assembleDebug` succeeded with Gradle 9.5.0, JDK 21, SDK 37 and Build Tools 37.0.0. One worker, 384 MiB Gradle heap, 128 MiB test heap. A local init script supplied missing offline test jars. [Build conditions and APK checksum](MISSION-REPORT.md#verification).
 - **Runtime:** `adb devices` listed no devices. No install, launch, UI, WebView provider, account isolation, traffic or device performance result. The build is not a release candidate.
 
@@ -25,7 +25,7 @@
 | Identify security risks, blockers and incremental design | WORKS | Architecture: transition order, routing gaps, data controls and acceptance gates. |
 | Rename app to SHS-FOSS, preserve application ID | WORKS | Branding checkpoint `2ad183dc`; app/build.gradle retains de.baumann.browser. |
 | Full README, build instructions, limitations, upstream attribution and licence | WORKS | README.md at `2ad183dc` distinguishes current from planned features. |
-| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Before this checklist update, `git ls-remote` confirmed that `SHSLabs/SHS-FOSS` `main` matched local `82f3ceec`. |
+| Confirm approved upload to SHSLabs/SHS-FOSS | WORKS | Historical only: `git ls-remote` previously confirmed `main` at `82f3ceec`. No remote check or push at this checkpoint. |
 | Maintain per-demand checklist with evidence | WORKS | This file; update in each implementation checkpoint. |
 | Commit and push verified slices only to approved repository | PARTIAL | No commit, push, remote verification or release this pass. Device checks remain open. |
 
@@ -44,7 +44,7 @@
 | Separate autofill | PARTIAL | Named WebViews and HTTP auth dialogs request exclusion from autofill and content capture. External providers, keyboards and other input surfaces unverified. |
 | Separate bookmarks | PARTIAL | `RecordHelper` uses `BrowserApplication.recordDatabase()` for the immutable bound ID under no-backup storage. Legacy keeps Ninja4.db. Need SQLite A/B, export and restore checks. |
 | Separate history | PARTIAL | History and standard records use the same bound database as bookmarks. Verify writes, clearing and UI on device. |
-| Separate HTTP cache, previews and icons | PARTIAL | A suffix may separate provider cache. App previews, favicon storage and cache cleanup still need independent scoping and tests. |
+| Separate HTTP cache, previews and icons | PARTIAL | Named profiles use `favicons-<id>.db` under no-backup storage; legacy keeps `favicon.db`. Host tests cover path separation and retirement, not live icons, previews or WebView cache. |
 | Separate LocalStorage | UNVERIFIED | Suffix requested at startup; no same-origin LocalStorage marker test on device. |
 | Separate IndexedDB | UNVERIFIED | Suffix requested at startup; no same-origin IndexedDB marker test on device. |
 | Separate service workers and Cache Storage | UNVERIFIED | No device evidence for worker lifetime, Cache Storage or requests after a switch. |
@@ -54,7 +54,7 @@
 | Separate proxy configuration | WORKS | Configuration only: host tests cover HTTP, HTTPS and SOCKS5 persistence by ID. The active-session editor supports endpoint replacement and removal. `ProxyRouter` does not use stored credentials. |
 | Separate privacy configuration | WORKS | Configuration only: `SessionPrivacyTest` covers per-ID flags, inheritance and malformed settings. The WebView client reads the tracker policy for the startup profile. `NinjaWebView` requests fingerprinting and WebRTC controls. Their effect is unverified. |
 | Switch safely; restore tabs and state | PARTIAL | Host tests cover selection, stale writes and tab restoration. `BrowserApplication` requires a cold restart; no complete UI handoff or proof the outgoing process stopped. |
-| Clear one workspace without touching others | PARTIAL | `DeleteUtils` skips locked or restart-pending sessions. For a full named-session clear on supported providers, it clears bound records, HTTP auth and geolocation grants and requests WebView browsing data deletion. No device evidence of completion or preservation of other profiles. |
+| Clear one workspace without touching others | PARTIAL | `DeleteUtils` skips locked or restart-pending sessions. For a full named-session clear on supported providers, it clears bound records, favicons, HTTP auth and geolocation grants and requests WebView browsing data deletion. No device evidence of completion or preservation of other profiles. |
 | Delete one workspace without touching others | PARTIAL | `5a007f98` fixes the retained tab snapshot in host tests. Deleting inactive A removes its snapshot files and preserves B’s encrypted snapshot byte-for-byte. WebView and shared app data removal remain unverified. |
 
 ## Session manager and security
@@ -69,10 +69,10 @@
 | Switch from manager | PARTIAL | The manager calls `switchSession` and closes the process. Verify cold restart, tab restoration and stale callbacks on device. |
 | Lock and unlock workspace | PARTIAL | The encrypted registry stores per-ID PIN verifiers. The manager supports enrollment and lock-and-close. `BrowserActivity` prompts at startup, not on resume. Device enforcement across entry points is unverified. |
 | Per-session settings, privacy, proxy and Tor UI | PARTIAL | Manager offers privacy flags, Orbot, HTTP, HTTPS and SOCKS5 endpoints and removal for next startup. Replacing an endpoint drops saved credentials. No authentication editor or device verification. |
-| Encrypt app-controlled sensitive data at rest | PARTIAL | `3a0d3eb4` adds AES-256-GCM for the registry, active selection, profiles, tab snapshots and optional proxy credentials. This does not cover shared databases or WebView storage. |
+| Encrypt app-controlled sensitive data at rest | PARTIAL | `3a0d3eb4` adds AES-256-GCM for the registry, active selection, profiles, tab snapshots and optional proxy credentials. This does not cover the bookmark/history and favicon databases or WebView storage. |
 | Android Keystore and secure credentials | PARTIAL | `SessionCipher.AndroidKeys` uses separate registry and per-profile aliases. Proxy secrets are bound to the profile and endpoint. No unlock requirement; real key lifecycle and invalidation unverified. |
 | Never share cookies or tokens across sessions | UNVERIFIED | Provider isolation, downloads, exports, callbacks and background work have not been verified together. |
-| Protect databases and sidecars | PARTIAL | `RecordHelper` selects a per-ID database for named sessions. `SessionArchive` removes the database and its `-journal`, `-wal` and `-shm` files on retirement. No database encryption, icon isolation or live SQLite verification. |
+| Protect databases and sidecars | PARTIAL | `RecordHelper` and `FaviconHelper` select per-ID databases for named sessions. Host tests verify retirement of both files and their `-journal`, `-wal` and `-shm` sidecars without deleting the active files. No database encryption or live SQLite verification. |
 | Scope imports and exports; exclude private state from backup | PARTIAL | `sessions.enc` and `tabs-<id>.enc` use no-backup storage. Legacy import cleans up plaintext session files after publication. `BackupUtils` restricts whole-app and database backup/restore to legacy mode. Android backup and other exports still need verification. |
 | Secure deletion | PARTIAL | Inactive deletion drops the profile and proxy secret, requests key revocation and removes plaintext, encrypted and temporary tab files. A pending deletion is retried on read. No device proof of key removal or complete erasure. |
 | Avoid secret logging | UNVERIFIED | Audit logs, errors and diagnostics for sensitive values. |
@@ -108,13 +108,13 @@
 | Optimize RAM and storage on low-end devices | UNVERIFIED | Measure cold start, switch p50/p95, PSS and disk for 1/10/100 workspaces. |
 | Preserve tabs, bookmarks, downloads, adblock, settings, navigation and UI | UNVERIFIED | Run regressions including gestures, reader, media and backup. |
 | Avoid unnecessary dependencies and rewrites | WORKS | Dependency diff from `2ad183dc` adds only test-scoped JUnit and Android JSON to `app/build.gradle`; no new runtime library. |
-| Automated cookie and login A/B isolation | PARTIAL | `app/src/androidTest/` includes a same-origin fixture for visible cookies, HttpOnly login and logout across cold starts. Not run. [Runner limitation](MISSION-REPORT.md#android-probe). |
+| Automated cookie and login A/B isolation | PARTIAL | `app/src/androidTest/` includes a same-origin fixture for visible cookies, HttpOnly login and logout across cold starts. Not run. [Probe build and scope](MISSION-REPORT.md#android-probe). |
 | Automated LocalStorage and IndexedDB isolation | PARTIAL | `probe.html` writes distinct markers, changes A and checks both profiles after switches. No device result. |
-| Automated worker and cache isolation | PARTIAL | The probe checks service worker identity, Cache Storage markers and HTTP cache hits separately. The runner cannot reach the post-clear checks. No device result. |
-| Automated history, bookmark and app data isolation | PARTIAL | Host tests cover bookmark path selection, inactive database and sidecar removal and private download files. These are not live Android SQLite, history or UI tests. |
+| Automated worker and cache isolation | PARTIAL | The probe checks service worker identity, Cache Storage markers and HTTP cache hits separately. The runner now includes post-clear checks. No device result. |
+| Automated history, bookmark and app data isolation | PARTIAL | Host tests cover bookmark and favicon paths, inactive database and sidecar removal and private downloads. The Android probe includes bookmark and history markers but has not run. |
 | Automated switching and restoration | PARTIAL | `SessionIsolationTest` reopens files, switches selections and verifies URLs and index. No real Android process restart or UI test. |
 | Automated clear and deletion isolation | PARTIAL | Host tests cover target PIN, inactive deletion, snapshots, downloads, database files, survivor preservation, active refusal and name reuse. Full device clear/delete remains unverified. |
-| Automated proxy routing and IP leak checks | PARTIAL | Four `ProxyRouterTest` host tests cover HTTP and HTTPS rules, callback ordering, unsupported providers and setup errors. No DNS, Tor, WebRTC, worker or native traffic measurements. |
+| Automated proxy routing and IP leak checks | PARTIAL | Four `ProxyRouterTest` host tests cover HTTP and HTTPS rules, callback ordering, unsupported providers and setup errors. The Android HTTP proxy check for navigation and a script has not run. No DNS, Tor, WebRTC, worker or native traffic measurements. |
 | Automated crash recovery and data integrity | PARTIAL | Host tests reject invalid state and stale writes, and exercise retry on reopen after simulated key deletion failure or a blocked file. No real process-kill tests. |
 | Complete implementation without placeholder security | MISSING | Shared storage, incomplete UI and deletion, unenforced policies and unverified traffic and session boundaries prevent an isolation guarantee. |
 | Architecture documentation | WORKS | ARCHITECTURE-ISOLATION.md tracks baseline, decision and gates. |
