@@ -3,7 +3,7 @@
 <title>Running isolation checks</title>
 <script>
 const step = Number(new URLSearchParams(location.search).get('step'));
-const account = step % 2 ? 'A' : 'B';
+const account = step <= 7 && step % 2 ? 'A' : 'B';
 
 function check(actual, expected, label) {
     if (actual !== expected) throw Error(label + ' mismatch');
@@ -72,13 +72,20 @@ async function verifyLogin(expected) {
 
 async function run() {
     const db = await database();
+    if (step === 7) {
+        await verifyLogin('');
+        await verifyStorage(db, undefined);
+        check(await request('/http-cache'), 'cleared', 'cleared HTTP cache');
+        db.close();
+        return;
+    }
     const fresh = step <= 2;
     await verifyLogin(fresh || step === 5 ? '' : account);
     await verifyStorage(db, fresh ? undefined : step === 5 ? 'A2' : account);
-    if (fresh) {
+    if (fresh || step === 5) {
         await request('/login/' + account, {method: 'POST'});
         await verifyLogin(account);
-        await seedWorker();
+        if (fresh) await seedWorker();
     }
     // The server rejects a second network fetch per account. The worker cannot control /probe.
     check(await request('/http-cache'), account, 'HTTP cache');

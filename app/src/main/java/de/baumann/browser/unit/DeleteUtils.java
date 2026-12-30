@@ -9,6 +9,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewDatabase;
 
 import androidx.preference.PreferenceManager;
+import androidx.webkit.WebStorageCompat;
+import androidx.webkit.WebViewFeature;
+
+import de.baumann.browser.database.RecordAction;
+import de.baumann.browser.database.RecordUnit;
 
 import java.io.File;
 import java.util.HashMap;
@@ -23,20 +28,31 @@ public class DeleteUtils {
                                        boolean database, boolean settings, boolean otherWebview, boolean history) {
 
         BrowserApplication browser = (BrowserApplication) context.getApplicationContext();
-        if (browser.isRestartRequired()) return;
+        if (browser.isRestartRequired() || browser.isSessionLocked()) return;
         // Never guess the provider's suffixed paths or recursively clear sibling caches.
         boolean legacy = browser.usesLegacyDirectory();
         File webviewDir = new File(context.getFilesDir().getParent(), "app_webview/Default");
 
+        if (!legacy && database && cookies && cache && otherWebview
+                && WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+            clearNamedBrowsingData(browser, () -> {});
+            return;
+        }
+        if (!legacy && database) clearRecords(context);
         if (cache) {
-            new WebView(context).clearCache(true);
+            WebView cleaner = new WebView(context);
+            cleaner.clearCache(true);
+            cleaner.destroy();
             if (legacy) {
                 deleteDir(context.getCacheDir());
                 deleteDir(context.getExternalCacheDir());
             }
         }
 
-        if (cookies) {
+        if (cookies && !legacy) {
+            CookieManager manager = CookieManager.getInstance();
+            manager.removeAllCookies(removed -> manager.flush());
+        } else if (cookies && legacy) {
             CookieManager cookieManager = CookieManager.getInstance();
             SharedPreferences sharedPrefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
             Map<String, ?> allEntries = sharedPrefs.getAll();
@@ -82,9 +98,9 @@ public class DeleteUtils {
         }
 
 
-        if (database) {
-            WebStorage.getInstance().deleteAllData();
-            if (legacy && webviewDir.exists()) {
+        if (database) WebStorage.getInstance().deleteAllData();
+        if (database && legacy) {
+            if (webviewDir.exists()) {
                 deleteDir(new File(webviewDir, "databases"));
                 deleteDir(new File(webviewDir, "IndexedDB"));
             }
@@ -114,7 +130,7 @@ public class DeleteUtils {
             }
         }
 
-        if (settings) {
+        if (settings && legacy) {
             // Alle SharedPreferences-Dateien leeren, außer die Konfiguration des Löschmenüs selbst
             File sharedPrefsDir = new File(context.getFilesDir().getParent(), "shared_prefs");
             if (sharedPrefsDir.exists() && sharedPrefsDir.isDirectory()) {
@@ -129,6 +145,29 @@ public class DeleteUtils {
 
         if (history) {
             BrowserUnit.clearHistory(context);
+        }
+    }
+
+    public static void clearNamedBrowsingData(BrowserApplication browser, Runnable complete) {
+        if (browser.usesLegacyDirectory() || browser.isRestartRequired() || browser.isSessionLocked()
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+            throw new IllegalStateException("Cannot clear this WebView session");
+        }
+        clearRecords(browser);
+        WebViewDatabase.getInstance(browser).clearHttpAuthUsernamePassword();
+        android.webkit.GeolocationPermissions.getInstance().clearAll();
+        WebStorageCompat.deleteBrowsingData(WebStorage.getInstance(), complete);
+    }
+
+    private static void clearRecords(Context context) {
+        RecordAction records = new RecordAction(context);
+        records.open(true);
+        try {
+            records.clearTable(RecordUnit.TABLE_HISTORY);
+            records.clearTable(RecordUnit.TABLE_BOOKMARK);
+            records.clearTable(RecordUnit.TABLE_STANDARD);
+        } finally {
+            records.close();
         }
     }
 

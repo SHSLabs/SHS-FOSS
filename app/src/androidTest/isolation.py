@@ -51,10 +51,19 @@ class Fixture(BaseHTTPRequestHandler):
         elif self.path == '/http-cache':
             account = self.account()
             self.server.cache_requests.append(account)
-            if not account or self.server.cache_requests.count(account) != 1:
+            if self.server.cache_requests.count(account) != 1:
                 self.send_error(409, 'Expected an HTTP cache hit')
                 return
-            self.respond(account, cache='private, max-age=3600')
+            if account:
+                self.respond(account, cache='private, max-age=3600')
+            else:
+                self.respond('cleared')
+        elif self.path == 'http://page.invalid/probe':
+            self.server.proxy_requests.append(self.path)
+            self.respond('<script src="http://asset.invalid/check.js"></script>', 'text/html')
+        elif self.path == 'http://asset.invalid/check.js':
+            self.server.proxy_requests.append(self.path)
+            self.respond("document.title = 'SHS:pass-10';", 'text/javascript')
         elif self.path in ('/worker/A.js', '/worker/B.js'):
             account = self.path[-4]
             self.respond(f"self.onmessage = e => e.ports[0].postMessage('{account}');", 'text/javascript')
@@ -66,6 +75,7 @@ def fixture():
     server = ThreadingHTTPServer(('127.0.0.1', 0), Fixture)
     server.accounts = {}
     server.cache_requests = []
+    server.proxy_requests = []
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -79,7 +89,7 @@ def main():
     with fixture() as server:
         port = int(adb('reverse', 'tcp:0', f'tcp:{server.server_port}'))
         try:
-            for step in range(6):
+            for step in range(11):
                 result = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'run', run,
                              '-e', 'port', str(port), '-e', 'step', str(step),
                              'de.baumann.browser.test/de.baumann.browser.IsolationRunner')
@@ -88,8 +98,10 @@ def main():
                         or 'INSTRUMENTATION_CODE: -1' not in result.splitlines()):
                     raise RuntimeError(f'Isolation step {step} failed')
                 adb('shell', 'am', 'force-stop', 'de.baumann.browser')
-            if server.cache_requests != ['A', 'B']:
-                raise RuntimeError('Expected exactly two HTTP cache fills, A then B')
+            if server.cache_requests != ['A', 'B', '']:
+                raise RuntimeError('Expected two cache fills, then one miss after clearing A')
+            if server.proxy_requests != ['http://page.invalid/probe', 'http://asset.invalid/check.js']:
+                raise RuntimeError('Missing proxy hostname for navigation or subresource')
         finally:
             adb('reverse', '--remove', f'tcp:{port}')
             server.shutdown()
