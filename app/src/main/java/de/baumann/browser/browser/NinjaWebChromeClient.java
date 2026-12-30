@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.activity.BrowserActivity;
 import de.baumann.browser.unit.BrowserUnit;
@@ -229,8 +230,17 @@ public class NinjaWebChromeClient extends WebChromeClient {
     // 4. BERECHTIGUNGEN (DRM, KAMERA, MIKROFON, STANDORT)
     // =========================================================================
 
+    private boolean allowsSitePermissions() {
+        return ((BrowserApplication) ninjaWebView.getContext().getApplicationContext()).allowsLegacyServices();
+    }
+
     @Override
     public void onPermissionRequest(PermissionRequest request) {
+        // Android runtime permissions are app-wide, not grants to a named session or origin.
+        if (!allowsSitePermissions()) {
+            request.deny();
+            return;
+        }
         List<String> resources = Arrays.asList(request.getResources());
 
         // 1. DRM-Prüfung
@@ -261,7 +271,7 @@ public class NinjaWebChromeClient extends WebChromeClient {
 
         List<String> granted = new ArrayList<>(2);
         Runnable finishRequest = () -> {
-            if (!granted.isEmpty()) request.grant(granted.toArray(new String[0]));
+            if (allowsSitePermissions() && !granted.isEmpty()) request.grant(granted.toArray(new String[0]));
             else request.deny();
         };
 
@@ -288,8 +298,8 @@ public class NinjaWebChromeClient extends WebChromeClient {
 
     @Override
     public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-        if (activity != null) {
-            activity.requestLocationPermission(isGranted -> callback.invoke(origin, isGranted, false));
+        if (activity != null && allowsSitePermissions()) {
+            activity.requestLocationPermission(isGranted -> callback.invoke(origin, isGranted && allowsSitePermissions(), false));
         } else {
             callback.invoke(origin, false, false);
         }

@@ -47,6 +47,7 @@ public final class ProxyRouter {
     public static ProxyConfig buildConfig(ProxySettings settings) {
         String scheme = switch (settings.type()) {
             case HTTP -> "http";
+            case HTTPS -> "https";
             case SOCKS5 -> "socks5";
         };
         String host = settings.host();

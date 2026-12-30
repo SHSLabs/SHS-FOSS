@@ -78,22 +78,27 @@ public final class SessionStore {
 
     /** Endpoint-only replacement deliberately drops any previously stored credentials. */
     public void setProxySettings(String id, ProxySettings settings) throws IOException {
-        replaceProxy(id, Optional.of(settings), null);
+        replaceProxy(id, Optional.of(settings), null, false);
     }
 
     /** Atomically store the endpoint and its credentials. This does not route traffic. */
     public void setProxySettings(String id, ProxySettings settings, ProxyCredentials credentials) throws IOException {
-        replaceProxy(id, Optional.of(settings), Objects.requireNonNull(credentials));
+        replaceProxy(id, Optional.of(settings), Objects.requireNonNull(credentials), false);
     }
 
     public void clearProxySettings(String id) throws IOException {
-        replaceProxy(id, Optional.empty(), null);
+        replaceProxy(id, Optional.empty(), null, false);
     }
 
-    private void replaceProxy(String id, Optional<ProxySettings> settings, ProxyCredentials credentials)
-            throws IOException {
+    public void editActiveProxy(String id, Optional<ProxySettings> settings) throws IOException {
+        replaceProxy(id, settings, null, true);
+    }
+
+    private void replaceProxy(String id, Optional<ProxySettings> settings, ProxyCredentials credentials,
+                              boolean requireActive) throws IOException {
         synchronized (LOCK) {
             Registry registry = archive.read();
+            if (requireActive && !id.equals(registry.active)) throw new IllegalStateException("Session changed");
             int index = registry.indexOf(id);
             registry.profiles.set(index, registry.profiles.get(index).withProxySettings(settings));
             if (credentials == null) registry.secrets.remove(id);

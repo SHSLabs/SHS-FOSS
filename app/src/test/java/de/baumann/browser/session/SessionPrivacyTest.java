@@ -38,6 +38,28 @@ public class SessionPrivacyTest {
     }
 
     @Test
+    public void trackerSnapshotsCountOnlyBlockedRequestsAcrossTabsOfOneProcess() {
+        TrackerBlocker process = new TrackerBlocker();
+        var first = process.newTab(new PrivacySettings(true, false, false));
+        var second = process.newTab(INHERIT);
+        String tracker = "https://sub.doubleclick.net/pixel";
+        first.setTopLevelUrl("https://example.org/");
+        second.setTopLevelUrl("https://doubleclick.net/");
+        assertFalse(first.shouldBlock(tracker, true, false));
+        assertFalse(second.shouldBlock(tracker, false, true));
+        assertTrue(first.shouldBlock(tracker, false, false));
+        var before = process.stats();
+        second.setTopLevelUrl("https://example.com/");
+        assertFalse(second.shouldBlock(tracker, false, false));
+        assertTrue(second.shouldBlock(tracker, false, true));
+        assertEquals(1, before.blocked());
+        assertEquals(java.util.Map.of("doubleclick.net", 1L), before.blockedByDomain());
+        assertEquals(2, process.stats().blocked());
+        assertEquals(java.util.Map.of("doubleclick.net", 2L), process.stats().blockedByDomain());
+        assertEquals(0, new TrackerBlocker().stats().blocked());
+    }
+
+    @Test
     public void independentRestrictionsNeverRelaxSiteRules() {
         PrivacySettings trackers = new PrivacySettings(true, false, false);
         PrivacySettings fingerprint = new PrivacySettings(false, true, false);

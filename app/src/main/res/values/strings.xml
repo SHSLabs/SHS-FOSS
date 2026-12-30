@@ -41,7 +41,7 @@
     <string name="session_manager">Session Manager</string>
     <string name="session_save_close">Save and close</string>
     <string name="session_summary">Create, switch, rename or protect sessions</string>
-    <string name="session_scope">Tabs, bookmarks and history use separate stores. Some settings and icons are shared. Isolation and network routes are unverified. Whole-app and database backups are unavailable in named sessions.</string>
+    <string name="session_scope">Isolation and network routes are unverified. Some settings and icons are shared. Named sessions disable camera, microphone, DRM and location grants, list updates, and whole-app and database backups.</string>
     <string name="session_loading">Loading sessions…</string>
     <string name="session_saving">Saving changes…</string>
     <string name="session_error">Could not complete the operation. Reload to check your sessions.</string>

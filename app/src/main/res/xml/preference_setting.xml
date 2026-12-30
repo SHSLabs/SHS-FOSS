@@ -96,6 +96,11 @@
             android:summary="@string/session_summary" />
 
         <Preference
+            android:icon="@drawable/icon_fingerprint"
+            android:key="settings_dashboard"
+            android:title="@string/dashboard_title" />
+
+        <Preference
             android:icon="@drawable/icon_profile_standard"
             android:key="settings_profile"
             android:title="@string/setting_title_profiles_standard" />

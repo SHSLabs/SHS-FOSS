@@ -54,6 +54,7 @@ public class Fragment_settings extends BasePreferenceFragment implements SharedP
         }
 
         setClick("settings_sessions", SessionManagerActivity.class);
+        setClick("settings_dashboard", PrivacyDashboardActivity.class);
         setClick("settings_profile", Settings_Profile.class);
         setClick("settings_menu", Settings_Menu.class);
         setClick("settings_filter", Settings_Filter.class);

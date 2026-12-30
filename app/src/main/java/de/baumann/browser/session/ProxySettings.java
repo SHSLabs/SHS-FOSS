@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /** A requested endpoint only. Saving it does not route or block any traffic. */
 public record ProxySettings(Type type, String host, int port) {
-    public enum Type { SOCKS5, HTTP }
+    public enum Type { SOCKS5, HTTP, HTTPS }
 
     public ProxySettings {
         Objects.requireNonNull(type, "type");

@@ -11,11 +11,13 @@ import androidx.lifecycle.MutableLiveData;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.baumann.browser.session.PrivacySettings;
 import de.baumann.browser.session.ProxyRouter;
+import de.baumann.browser.session.ProxySettings;
 import de.baumann.browser.session.SessionDownloads;
 import de.baumann.browser.session.SessionManager;
 import de.baumann.browser.session.SessionManager.State;
@@ -98,6 +100,14 @@ public final class BrowserApplication extends Application {
 
     public LiveData<ProxyRouter.Decision> sessionRoute() {
         return sessionRoute;
+    }
+
+    public Optional<ProxySettings> boundProxySettings() {
+        return boundProfile == null ? Optional.empty() : boundProfile.getProxySettings();
+    }
+
+    public boolean allowsLegacyServices() {
+        return usesLegacyDirectory() && !restartRequired;
     }
 
     public boolean usesLegacyDirectory() {

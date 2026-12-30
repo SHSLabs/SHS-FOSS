@@ -556,7 +556,8 @@ public class NinjaWebViewClient extends WebViewClient {
                 ? error.getDescription().toString()
                 : "ERR_UNKNOWN";
 
-        if (desc.contains("ERR_LOCAL_NETWORK_PERMISSION_MISSING") && context instanceof BrowserActivity) {
+        if (desc.contains("ERR_LOCAL_NETWORK_PERMISSION_MISSING") && context instanceof BrowserActivity
+                && ((BrowserApplication) context.getApplicationContext()).allowsLegacyServices()) {
             ((BrowserActivity) context).requestLocalNetworkPermission(isGranted -> {
                 if (isGranted) {
                     view.loadUrl(url);

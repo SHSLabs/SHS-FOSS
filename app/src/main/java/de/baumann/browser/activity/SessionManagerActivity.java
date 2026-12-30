@@ -19,18 +19,21 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 import de.baumann.browser.BrowserApplication;
 import de.baumann.browser.R;
 import de.baumann.browser.session.PrivacySettings;
+import de.baumann.browser.session.ProxySettings;
 import de.baumann.browser.session.SessionProfile;
 import de.baumann.browser.session.SessionStore;
 import de.baumann.browser.session.TorMode;
 import de.baumann.browser.unit.HelperUtils;
 
 public final class SessionManagerActivity extends AppCompatActivity {
+    static final String EDIT_PRIVACY = "editPrivacy";
     private BrowserApplication app;
     private SessionStore store;
     private LinearLayout content;
@@ -122,6 +125,11 @@ public final class SessionManagerActivity extends AppCompatActivity {
                     button(R.string.session_active, () -> name(profile, R.string.session_rename));
                     button(R.string.session_duplicate, () -> name(profile, R.string.session_duplicate));
                     button(R.string.session_privacy, () -> privacy(profile));
+                    button(R.string.session_proxy, () -> proxy(profile));
+                    if (getIntent().getBooleanExtra(EDIT_PRIVACY, false)) {
+                        getIntent().removeExtra(EDIT_PRIVACY);
+                        privacy(profile);
+                    }
                     if (app.hasSessionPin()) button(R.string.session_lock_close, () -> submit(() -> {}, true));
                     else button(R.string.session_pin_set, this::enroll);
                 } else {
@@ -180,6 +188,56 @@ public final class SessionManagerActivity extends AppCompatActivity {
         box.setChecked(checked);
         layout.addView(box);
         return box;
+    }
+
+    private void proxy(SessionProfile profile) {
+        var types = ProxySettings.Type.values();
+        String[] choices = new String[types.length + 1];
+        for (int i = 0; i < types.length; i++) choices[i] = types[i].name();
+        choices[types.length] = getString(R.string.session_proxy_clear);
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.session_proxy)
+                .setItems(choices, (dialog, index) -> {
+                    if (index < types.length) {
+                        editProxy(profile, types[index]);
+                    } else {
+                        new MaterialAlertDialogBuilder(this).setMessage(R.string.session_proxy_clear_help)
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton(R.string.session_save_close, (d, w) ->
+                                        submit(() -> store.editActiveProxy(profile.getId(), Optional.empty()), true)).show();
+                    }
+                }).show();
+    }
+
+    private void editProxy(SessionProfile profile, ProxySettings.Type type) {
+        LinearLayout fields = column();
+        fields.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        fields.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        EditText host = new EditText(this);
+        host.setHint(R.string.session_proxy_host);
+        host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port = new EditText(this);
+        port.setHint(R.string.session_proxy_port);
+        port.setInputType(InputType.TYPE_CLASS_NUMBER);
+        fields.addView(host);
+        fields.addView(port);
+        profile.getProxySettings().ifPresent(current -> {
+            host.setText(current.host());
+            port.setText(Integer.toString(current.port()));
+        });
+        var dialog = new MaterialAlertDialogBuilder(this).setTitle(type.name()).setView(fields)
+                .setMessage(R.string.session_proxy_help).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.session_save_close, null).show();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                var proxy = new ProxySettings(type, host.getText().toString().trim(),
+                        Integer.parseInt(port.getText().toString()));
+                dialog.dismiss();
+                submit(() -> store.editActiveProxy(profile.getId(), Optional.of(proxy)), true);
+            } catch (IllegalArgumentException invalid) {
+                host.setError(getString(R.string.session_proxy_invalid));
+            }
+        });
     }
 
     private void privacy(SessionProfile profile) {

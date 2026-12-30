@@ -15,6 +15,7 @@
 
         <TextView
             style="@style/PrivacyDashboardStatus"
+            android:id="@+id/dashboard_route_status"
             android:text="@string/dashboard_route_unknown" />
 
         <TextView
@@ -24,8 +25,7 @@
         <TextView
             android:id="@+id/dashboard_proxy_status"
             style="@style/PrivacyDashboardStatus"
-            android:accessibilityLiveRegion="polite"
-            android:text="@string/dashboard_proxy_loading" />
+            android:accessibilityLiveRegion="polite" />
 
         <TextView
             style="@style/PrivacyDashboardHeading"
@@ -33,7 +33,7 @@
 
         <TextView
             style="@style/PrivacyDashboardStatus"
-            android:text="@string/dashboard_tor_unknown" />
+            android:id="@+id/dashboard_tor_status" />
 
         <TextView
             style="@style/PrivacyDashboardHeading"
@@ -41,6 +41,27 @@
 
         <TextView
             style="@style/PrivacyDashboardStatus"
-            android:text="@string/dashboard_trackers_unavailable" />
+            android:id="@+id/dashboard_counts" />
+
+        <TextView
+            style="@style/PrivacyDashboardHeading"
+            android:text="@string/dashboard_leaks" />
+
+        <TextView
+            style="@style/PrivacyDashboardStatus"
+            android:text="@string/dashboard_leak_help" />
+
+        <TextView
+            style="@style/PrivacyDashboardHeading"
+            android:text="@string/dashboard_privacy" />
+
+        <TextView
+            style="@style/PrivacyDashboardStatus"
+            android:id="@+id/dashboard_policy" />
+
+        <Button
+            android:id="@+id/dashboard_edit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

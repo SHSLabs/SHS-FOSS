@@ -209,7 +209,7 @@ public class NinjaWebView extends WebView implements AlbumController {
         webSettings.setDomStorageEnabled(sp.getBoolean(profile + "_dom", true));
         webSettings.setMediaPlaybackRequiresUserGesture(sp.getBoolean(profile + "_saveData", true));
         webSettings.setBlockNetworkImage(!sp.getBoolean(profile + "_images", true));
-        webSettings.setGeolocationEnabled(sp.getBoolean(profile + "_location", false));
+        webSettings.setGeolocationEnabled(legacy && sp.getBoolean(profile + "_location", false));
         webSettings.setJavaScriptCanOpenWindowsAutomatically(sp.getBoolean(profile + "_javascriptPopUp", false));
 
         history = sp.getBoolean(profile + "_saveHistory", true);

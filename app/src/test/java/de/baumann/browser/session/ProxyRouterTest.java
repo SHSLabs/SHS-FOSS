@@ -53,6 +53,20 @@ public class ProxyRouterTest {
     }
 
     @Test
+    public void httpsUsesOneSecureRuleAndBlocksIfRejected() {
+        var secure = Optional.of(new ProxySettings(ProxySettings.Type.HTTPS, "2001:db8::1", 443));
+        Controller controller = new Controller();
+        var route = ProxyRouter.apply(secure, Runnable::run, () -> controller);
+        assertFalse(route.isDone());
+        assertEquals(1, controller.config.getProxyRules().size());
+        assertEquals("https://[2001:db8::1]:443", controller.config.getProxyRules().get(0).getUrl());
+        controller.complete.run();
+        assertEquals(PROXY, route.join());
+        assertEquals(BLOCK, ProxyRouter.apply(secure, Runnable::run, () -> null).join());
+        assertEquals(BLOCK, ProxyRouter.decide(secure, ProxyRouter.OverrideState.READY, PROXIED));
+    }
+
+    @Test
     public void unsupportedWebViewAllowsOnlyUnconfiguredSessions() {
         assertEquals(BLOCK, ProxyRouter.apply(PROXIED, Runnable::run, () -> null).getNow(null));
         assertEquals(DIRECT, ProxyRouter.apply(Optional.empty(), Runnable::run, () -> null).getNow(null));

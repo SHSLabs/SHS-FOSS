@@ -22,6 +22,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import de.baumann.browser.BrowserApplication;
+
 public final class BannerBlock {
 
     private static final String TAG = "BannerBlock";
@@ -59,7 +61,7 @@ public final class BannerBlock {
         long now = System.currentTimeMillis();
         long lastCheckTime = sp.getLong("banner_last_check_time", 0);
 
-        if (now - lastCheckTime >= ONE_DAY_MS) {
+        if (((BrowserApplication) appContext).allowsLegacyServices() && now - lastCheckTime >= ONE_DAY_MS) {
             File file = new File(appContext.getFilesDir(), FILE_NAME);
             boolean shouldDownload = !file.exists()
                     || (now - file.lastModified() > THREE_DAYS_MS && sp.getBoolean("profileStandard_adBlock", true));
@@ -101,6 +103,7 @@ public final class BannerBlock {
 
         executor.execute(() -> {
             try {
+                if (!((BrowserApplication) appContext.getApplicationContext()).allowsLegacyServices()) return;
                 Log.d(TAG, "Downloading Mozilla cookie banner rules...");
                 URLConnection ucon = new URL(RULES_URL).openConnection();
                 ucon.setConnectTimeout(10000);

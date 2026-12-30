@@ -33,6 +33,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import de.baumann.browser.BrowserApplication;
+
 @SuppressWarnings("ResultOfMethodCallIgnored")
 public class AdBlock {
     private static final String TAG = "AdBlock";
@@ -253,7 +255,10 @@ public class AdBlock {
 
     public void triggerHostsDownload(Context context, OnHostsUpdatedListener listener) {
         Context appContext = context.getApplicationContext();
-        executor.execute(() -> downloadHosts(appContext, listener));
+        // URLConnection does not inherit the WebView proxy override.
+        executor.execute(() -> {
+            if (((BrowserApplication) appContext).allowsLegacyServices()) downloadHosts(appContext, listener);
+        });
     }
 
     private void copyFile(InputStream in, OutputStream out) throws IOException {

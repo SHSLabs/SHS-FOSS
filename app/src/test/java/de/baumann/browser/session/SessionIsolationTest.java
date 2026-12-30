@@ -155,6 +155,22 @@ public class SessionIsolationTest {
         assertFalse(other.hasPin(copy.getId()));
     }
 
+    @Test public void proxyEditorRejectsStaleChangesAndDropsReplacedCredentials() throws IOException {
+        var secret = new ProxyCredentials("first", "private-one");
+        store.setProxySettings(a.getId(), PROXY_A, secret);
+        manager.switchTo(b.getId());
+        assertThrows(IllegalStateException.class, () -> store.editActiveProxy(a.getId(), Optional.empty()));
+        assertThrows(IllegalStateException.class, () -> store.editActiveProxy(a.getId(), Optional.of(PROXY_B)));
+        assertEquals(Optional.of(secret), store.getProxyCredentials(a.getId()));
+        assertEquals(Optional.of(PROXY_B), reopen().profileForStartup().orElseThrow().getProxySettings());
+        manager.switchTo(a.getId());
+        store.editActiveProxy(a.getId(), Optional.of(PROXY_B));
+        assertTrue(store.getProxyCredentials(a.getId()).isEmpty());
+        assertEquals(Optional.of(PROXY_B), reopen().profileForStartup().orElseThrow().getProxySettings());
+        store.editActiveProxy(a.getId(), Optional.empty());
+        assertTrue(reopen().profileForStartup().orElseThrow().getProxySettings().isEmpty());
+    }
+
     @Test public void privacyEditorPreservesCustomProxyAndScopesOrbot() throws IOException {
         store.setPrivacyAndOrbot(a.getId(), RULES_B, false);
         assertEquals(Optional.of(PROXY_A), reopen().profileForStartup().orElseThrow().getProxySettings());

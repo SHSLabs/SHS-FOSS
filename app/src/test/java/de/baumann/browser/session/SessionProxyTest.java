@@ -68,6 +68,20 @@ public class SessionProxyTest {
     }
 
     @Test
+    public void httpsIsDistinctFromHttpAcrossReopen() throws Exception {
+        Path root = files.getRoot().toPath();
+        SessionStore store = new SessionStore(root, root, keys);
+        SessionProfile a = store.create("A");
+        SessionProfile b = store.create("B");
+        var secure = new ProxySettings(ProxySettings.Type.HTTPS, WEB.host(), WEB.port());
+        store.setProxySettings(a.getId(), secure);
+        store.setProxySettings(b.getId(), WEB);
+        var profiles = new SessionStore(root, root, keys).load();
+        assertEquals(Optional.of(secure), profiles.get(0).getProxySettings());
+        assertEquals(Optional.of(WEB), profiles.get(1).getProxySettings());
+    }
+
+    @Test
     public void validatesHostAndPortWithoutAcceptingUrlsOrCredentials() {
         new ProxySettings(HTTP, "localhost", 1);
         new ProxySettings(SOCKS5, "::1", 65535);
@@ -93,7 +107,7 @@ public class SessionProxyTest {
         JSONObject entry = entries.getJSONObject(0);
         String proxy = entry.getJSONObject("proxy").toString();
         for (Object invalid : List.of(JSONObject.NULL, "", new JSONObject(),
-                new JSONObject(proxy).put("type", "HTTPS"), new JSONObject(proxy).put("host", "user@proxy"),
+                new JSONObject(proxy).put("type", "FTP"), new JSONObject(proxy).put("host", "user@proxy"),
                 new JSONObject(proxy).put("port", "80"), new JSONObject(proxy).put("port", 1.25),
                 new JSONObject(proxy).put("port", 65536), new JSONObject(proxy).put("password", "ignored"))) {
             entry.put("proxy", invalid);
